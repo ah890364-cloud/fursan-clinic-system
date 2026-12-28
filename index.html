@@ -4438,12 +4438,17 @@ async function bookSubmit() {
   const digits = String(BK.phone).replace(/\D/g, '');
   if (digits.length < 10) { BK.err = 'اكتب رقم موبايل مظبوط'; renderBook(); return; }
   if (!BK.doc) { BK.err = 'اختار الدكتور الأول'; renderBook(); return; }
+  const _loaded = ((BK.info && BK.info.busy) || {})[BK.date] || [];
+  if (_loaded.includes(BK.time)) { BK.err = 'الميعاد ده اتحجز قبل كده — اختار ميعاد تاني'; renderBook(); return; }
+  let _freshOk = false;
   try {
     const m0 = await bookingAuth();
     const s0 = await m0.fs.getDoc(m0.fs.doc(m0.db, 'publicMenu', BK.code));
     const _busy = (s0.exists() ? ((s0.data() || {}).busy || {}) : {})[BK.date] || [];
+    _freshOk = true;
     if (_busy.includes(BK.time)) { BK.busy = false; BK.err = 'الميعاد ده اتحجز قبل ما تبعت — اختار ميعاد تاني'; renderBook(); return; }
   } catch (e) { console.warn('fresh busy', e); }
+  if (!_freshOk) { BK.busy = false; BK.err = 'مش قادرين نتأكد من الميعاد دلوقتي — جرّب تاني بعد شوية'; renderBook(); return; }
   BK.busy = true; renderBook();
   const s = ((BK.info.menu) || []).find(x => x.id === BK.svc) || {};
   const docObj = ((BK.info.tables) || []).find(d => d.id === BK.doc) || {};
@@ -4457,7 +4462,10 @@ async function bookSubmit() {
   let ok = false;
   try {
     const m = await bookingAuth();
-    await m.fMod.setDoc(m.fMod.doc(m.fs, 'restaurants', BK.code, 'orders', uid('bk')), rec);
+    /* رقم المستند ثابت لكل ميعاد (تاريخ + وقت + دكتور) عشان السيرفر يرفض أي حجز تاني على نفس الميعاد */
+    const slotId = 'bkslot-' + BK.date + '-' + String(BK.time).replace(/[^0-9]/g, '') + '-' + String(docObj.id || 'nodoc');
+    rec.id = slotId;
+    await m.fMod.setDoc(m.fMod.doc(m.fs, 'restaurants', BK.code, 'orders', slotId), rec);
     ok = true;
   } catch (e) { console.warn('book write', e); }
   BK.busy = false;
