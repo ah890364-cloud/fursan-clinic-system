@@ -116,10 +116,45 @@ service cloud.firestore {
     // المطبخ/التمريض بيغيّروا حالة الطلب بس — مش فلوس ولا بيانات مريض ولا ملاحظات.
     function kitchenFieldsOnly() {
       return request.resource.data.diff(resource.data).affectedKeys()
-        .hasOnly(['status', 'prepAt', 'readyAt', 'servedAt', 'arrivedAt', 'inAt', 'updatedAt']);
+        .hasOnly(['status', 'prepAt', 'readyAt', 'servedAt', 'servedBy', 'servedById',
+                  'arrivedAt', 'inAt', 'kitchenStarted', 'updatedAt']);
+    }
+    // نوع السجل (فاتورة/موعد/مريض/أوردر) مقفول بعد الإنشاء — محدش يحوّل فاتورة لموعد وينمسح.
+    function kindLocked() {
+      return request.resource.data.get('kind', '') == resource.data.get('kind', '');
+    }
+    // مفاتيح الفلوس وسجلات الإلغاء — الويتر مش بيمسكها خالص.
+    function moneyKeys() {
+      return ['paid', 'paidAt', 'paidBy', 'paidById', 'payments', 'payMethod',
+              'discount', 'discountLog', 'refund', 'refunds',
+              'total', 'subtotal', 'price', 'amount', 'deliveryFee'];
+    }
+    function cancelKeys() {
+      return ['canceledBy', 'canceledById', 'canceledByRole', 'cancelReason', 'canceledAt', 'voided'];
+    }
+    function touched(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    }
+    // رقم الفاتورة يتحدد مرة واحدة بس (لما طلب الـ QR ياخد رقمه)، وبعدها مقفول.
+    function codeLocked() {
+      return resource.data.get('code', '') == ''
+        || request.resource.data.get('code', '') == resource.data.get('code', '');
+    }
+    // السجل الملغي مقفول: مفيش تعديل فلوس ولا إلغاء ولا أسباب بعد الإلغاء.
+    function canceledFrozen() {
+      return resource.data.get('status', '') != 'canceled'
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']);
+    }
+    function waiterSafe() {
+      return !touched(moneyKeys()) && !touched(cancelKeys());
     }
     function staffUpdateOk() {
-      return myRole() != 'kitchen' || kitchenFieldsOnly();
+      let r = myRole();
+      return kindLocked()
+        && (r in ['owner', 'manager']
+            || (r == 'cashier' && codeLocked() && canceledFrozen())
+            || (r == 'waiter' && waiterSafe() && codeLocked() && canceledFrozen())
+            || (r == 'kitchen' && kitchenFieldsOnly()));
     }
     // عدّاد الاستخدام: بيزيد واحد بس مع كل سجل جديد، ومفيش لعب في السقف.
     function usageIncOnly() {
@@ -153,6 +188,7 @@ service cloud.firestore {
         && (!('type' in d) || d.type in ['dine', 'takeaway'])
         && (!('tableId' in d) || d.tableId == null || d.tableId is string)
         && d.items is list && d.items.size() > 0 && d.items.size() <= 40
+        && d.items[0] is map
         && d.customer is map
         && d.customer.keys().hasOnly(['name', 'phone', 'address'])
         && d.customer.name is string && d.customer.name.size() >= 2 && d.customer.name.size() <= 80
@@ -245,12 +281,16 @@ service cloud.firestore {
             && get(invPath(request.resource.data.inviteId)).data.used == false
             && get(invPath(request.resource.data.inviteId)).data.email == request.auth.token.email)
         );
-      allow update: if roleIn(resource.data.rid, ['owner', 'manager'])
+      /* صاحب المطعم/العيادة محمي: مفيش مدير يغيّر دوره ولا يمسحه */
+      allow update: if resource.data.role != 'owner'
+        && roleIn(resource.data.rid, ['owner', 'manager'])
         && request.resource.data.rid == resource.data.rid
         && request.resource.data.uid == resource.data.uid
         && (request.resource.data.role == resource.data.role
             || request.resource.data.role in ['cashier', 'kitchen', 'waiter', 'manager']);
-      allow delete: if isAdmin() || (signedIn() && (request.auth.uid == uid || roleIn(resource.data.rid, ['owner', 'manager'])));
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.role != 'owner'
+            && (request.auth.uid == uid || roleIn(resource.data.rid, ['owner', 'manager'])));
     }
 
     // دعوات الفريق: التوكن هو السر، والإيميل هو القفل، والدور هو سقف الصلاحية
