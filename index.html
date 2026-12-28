@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#06201f">
+<meta name="theme-color" content="#07070b">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="application-name" content="نظام العيادات">
+<meta name="application-name" content="نظام الفرسان">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="العيادات">
-<title>نظام العيادات — إدارة العيادات والمواعيد</title>
-<meta name="description" content="نظام العيادات: مواعيد وحجز أونلاين، ملف المريض وتاريخه، الفاتورة والطباعة، والتقارير — من وكالة الفرسان للتسويق الإلكتروني والاستثمار العقاري.">
+<meta name="apple-mobile-web-app-title" content="Forsan Clinic">
+<title>نظام الفرسان — عيادات</title>
+<meta name="description" content="نظام الفرسان لإدارة العيادات: مواعيد وحجز أونلاين، ملف المريض وتاريخه، الفاتورة والطباعة، والتقارير — من وكالة الفرسان للتسويق الإلكتروني والاستثمار العقاري.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="image" href="crest-header.webp">
@@ -23,8 +23,8 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
   --bg:#07070b; --bg2:#0b0b11; --panel:#111118; --panel2:#17171f; --panel3:#1e1e28;
-  --gold:#35c2b8; --gold2:#8ee7e0; --gold3:#1a7f7a;
-  --txt:#f4f0e6; --muted:#9b9484; --line:rgba(53,194,184,.20); --line2:rgba(53,194,184,.38);
+  --gold:#d9b25f; --gold2:#f6dfa0; --gold3:#a87f2c;
+  --txt:#f4f0e6; --muted:#9b9484; --line:rgba(217,178,95,.20); --line2:rgba(217,178,95,.38);
   --ok:#3ec98a; --warn:#e8a33d; --bad:#e0655c; --info:#5aa9e6;
   --r:16px; --shadow:0 18px 40px rgba(0,0,0,.55);
 }
@@ -34,8 +34,8 @@ body{
   background-color:var(--bg);
   background-image:
     radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
-    radial-gradient(900px 500px at 85% -10%, rgba(53,194,184,.10), transparent 60%),
-    radial-gradient(700px 420px at 10% 110%, rgba(53,194,184,.06), transparent 60%);
+    radial-gradient(900px 500px at 85% -10%, rgba(217,178,95,.10), transparent 60%),
+    radial-gradient(700px 420px at 10% 110%, rgba(217,178,95,.06), transparent 60%);
   background-size:26px 26px, auto, auto;
   color:var(--txt); min-height:100vh; -webkit-font-smoothing:antialiased; overflow-x:clip;
 }
@@ -53,30 +53,27 @@ header.top{position:sticky;top:0;z-index:40;background-color:#08080d;
   border-bottom:1px solid var(--line)}
 .top-hero{position:relative;height:var(--hero-h);overflow:hidden;
   background:
-    radial-gradient(120% 130% at 94% -22%, rgba(53,194,184,.14), transparent 58%),
-    radial-gradient(80% 70% at 4% 130%, rgba(53,194,184,.05), transparent 60%),
+    radial-gradient(120% 130% at 94% -22%, rgba(217,178,95,.14), transparent 58%),
+    radial-gradient(80% 70% at 4% 130%, rgba(217,178,95,.05), transparent 60%),
     #080808}
 .crest{position:absolute;inset:0;z-index:0;pointer-events:none;user-select:none;
-  display:none;
+  background-image:url(crest-header.webp);background-repeat:no-repeat;
+  background-position:right var(--crest-right) top var(--crest-top);
+  background-size:auto var(--crest-h);
   -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 34%,rgba(0,0,0,.80) 50%,rgba(0,0,0,.34) 66%,transparent 80%);
   mask-image:linear-gradient(to bottom,#000 0,#000 34%,rgba(0,0,0,.80) 50%,rgba(0,0,0,.34) 66%,transparent 80%)}
-.crest svg{display:none}
 .top-hero::before{content:"";position:absolute;inset-inline:0;bottom:0;height:54%;z-index:1;
   background:linear-gradient(to top,#080808 10%,rgba(8,8,8,.86) 44%,rgba(8,8,8,.45) 72%,transparent)}
 .top-hero::after{content:"";position:absolute;inset-inline:0;bottom:0;height:1px;z-index:3;
-  background:linear-gradient(90deg,transparent,rgba(53,194,184,.38),transparent)}
+  background:linear-gradient(90deg,transparent,rgba(217,178,95,.38),transparent)}
 .top-in{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:space-between;
   padding:9px 16px 12px}
 .top-acts{display:flex;align-items:center;gap:8px;align-self:flex-end}
 .top-acts .badge{margin-inline-start:0}
-.brand{display:flex;align-items:center;gap:11px;min-width:0;align-self:flex-start;max-width:88%}
-.brand-mark{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;
-  border:1px solid var(--line2);color:var(--gold2);
-  background:radial-gradient(circle at 30% 20%,rgba(53,194,184,.34),rgba(53,194,184,.06))}
-.brand-mark svg{width:26px;height:26px;display:block}
+.brand{display:flex;align-items:flex-end;gap:10px;min-width:0;align-self:flex-start;max-width:84%}
 .brand-txt{min-width:0;overflow:hidden}
 .brand-txt b{display:block;font-size:clamp(20px,6.6vw,26px);line-height:1.12;letter-spacing:.2px;
-  background:linear-gradient(180deg,#e6fffb,var(--gold) 58%,var(--gold3));
+  background:linear-gradient(180deg,#fff8e6,var(--gold) 58%,var(--gold3));
   -webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 3px 14px rgba(0,0,0,.95))}
 .brand-txt span{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -87,15 +84,15 @@ header.top{position:sticky;top:0;z-index:40;background-color:#08080d;
   .brand-txt span{font-size:12.5px}
 }
 .badge{margin-inline-start:auto;font-size:11px;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);
-  color:var(--gold2);background:rgba(53,194,184,.08);white-space:nowrap;flex:0 0 auto}
+  color:var(--gold2);background:rgba(217,178,95,.08);white-space:nowrap;flex:0 0 auto}
 .badge.sync{cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.18s}
-.badge.sync:hover{background:rgba(53,194,184,.16)}
+.badge.sync:hover{background:rgba(217,178,95,.16)}
 .badge.sync.on{color:#bdf3d7;border-color:rgba(62,201,138,.5);background:rgba(62,201,138,.12)}
 .badge.sync.off{color:var(--muted);border-color:var(--line)}
 .badge.sync.wait{color:var(--warn);border-color:rgba(232,163,61,.45);background:rgba(232,163,61,.10)}
 .dotlive{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(62,201,138,.18);flex:0 0 auto}
 .sync-code{font-family:ui-monospace,Menlo,monospace;font-size:26px;font-weight:800;letter-spacing:3px;color:var(--gold2);
-  text-align:center;padding:14px;border:1px dashed var(--line2);border-radius:14px;background:rgba(53,194,184,.06);margin:6px 0 12px;direction:ltr}
+  text-align:center;padding:14px;border:1px dashed var(--line2);border-radius:14px;background:rgba(217,178,95,.06);margin:6px 0 12px;direction:ltr}
 .linkrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .linkrow input{flex:1 1 auto;min-width:0;font-size:12px;direction:ltr;text-align:left;padding:10px;border-radius:10px;
   border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
@@ -116,8 +113,8 @@ nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{display:flex;align-items:center;gap:7px;padding:9px 14px;border-radius:12px;font-size:13.5px;font-weight:700;
   color:var(--muted);border:1px solid transparent;white-space:nowrap;transition:.18s}
 nav.tabs button:hover{color:var(--txt);background:rgba(255,255,255,.04)}
-nav.tabs button.on{color:#032421;background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:var(--gold3);
-  box-shadow:0 8px 18px rgba(53,194,184,.25)}
+nav.tabs button.on{color:#14100a;background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:var(--gold3);
+  box-shadow:0 8px 18px rgba(217,178,95,.25)}
 nav.tabs button .ic{font-size:15px}
 @media(min-width:860px){nav.tabs{display:flex}}
 
@@ -128,7 +125,7 @@ nav.bottom{position:fixed;bottom:0;inset-inline:0;z-index:45;display:grid;grid-t
 nav.bottom button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 1px;font-size:9.5px;
   font-weight:700;color:var(--muted);border-radius:12px}
 nav.bottom button .ic{font-size:19px;line-height:1}
-nav.bottom button.on{color:var(--gold2);background:rgba(53,194,184,.10)}
+nav.bottom button.on{color:var(--gold2);background:rgba(217,178,95,.10)}
 @media(min-width:860px){nav.bottom{display:none}}
 
 main{padding:18px 0 104px;position:relative;z-index:1}
@@ -147,7 +144,7 @@ main{padding:18px 0 104px;position:relative;z-index:1}
 .btn:hover{background:var(--panel3);transform:translateY(-1px)}
 .btn:active{transform:none}
 .btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#151009;border-color:var(--gold3);
-  box-shadow:0 10px 22px rgba(53,194,184,.22)}
+  box-shadow:0 10px 22px rgba(217,178,95,.22)}
 .btn.gold:hover{filter:brightness(1.05)}
 .btn.ghost{background:transparent;border-color:var(--line)}
 .btn.sm{padding:8px 12px;font-size:12.5px;border-radius:10px}
@@ -170,7 +167,7 @@ main{padding:18px 0 104px;position:relative;z-index:1}
 .item{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:14px;border:1px solid var(--line);
   background:linear-gradient(180deg,var(--panel2),var(--panel))}
 .item .thumb{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:22px;
-  background:radial-gradient(circle at 30% 20%,rgba(53,194,184,.22),rgba(53,194,184,.05));
+  background:radial-gradient(circle at 30% 20%,rgba(217,178,95,.22),rgba(217,178,95,.05));
   border:1px solid var(--line2);flex:0 0 auto}
 .item .info{flex:1;min-width:0}
 .item .info b{display:block;font-size:15px;overflow-wrap:anywhere}
@@ -234,7 +231,7 @@ main{padding:18px 0 104px;position:relative;z-index:1}
 .kcard .kh b{color:var(--txt);font-size:13.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
 .kcard .kh span{flex:0 0 auto;white-space:nowrap}
 .kcard ul{margin:0;padding-inline-start:16px;font-size:13px;line-height:1.7}
-.kcard .note{margin-top:7px;font-size:12px;color:var(--gold2);background:rgba(53,194,184,.08);border:1px dashed var(--line2);
+.kcard .note{margin-top:7px;font-size:12px;color:var(--gold2);background:rgba(217,178,95,.08);border:1px dashed var(--line2);
   border-radius:8px;padding:6px 8px}
 .kcard .acts{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
 
@@ -265,28 +262,18 @@ main{padding:18px 0 104px;position:relative;z-index:1}
 .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:700}
 .field input,.field select,.field textarea{width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
   background:#0c0c12;color:var(--txt);outline:none}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(53,194,184,.13)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,178,95,.13)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .modal-acts{display:flex;gap:8px;margin-top:6px}
 .modal-acts .btn{flex:1}
 
 /* gate + staff */
 .gate{position:fixed;inset:0;z-index:75;display:none;align-items:center;justify-content:center;padding:18px;
-  background:radial-gradient(700px 420px at 80% -10%,rgba(53,194,184,.12),transparent 60%),#07070b}
+  background:radial-gradient(700px 420px at 80% -10%,rgba(217,178,95,.12),transparent 60%),#07070b}
 .gate.on{display:flex}
-.gate-head{position:relative;z-index:1;display:flex;align-items:center;gap:12px;width:100%;max-width:430px}
-.gate-mark{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;
-  border:1px solid var(--line2);color:var(--gold2);
-  background:radial-gradient(circle at 30% 20%,rgba(53,194,184,.34),rgba(53,194,184,.06))}
-.gate-mark svg{width:26px;height:26px;display:block}
-.gate-title b{display:block;font-size:20px;font-weight:800;line-height:1.2;
-  background:linear-gradient(180deg,#e6fffb,var(--gold) 60%,var(--gold3));
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-.gate-title small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
-.gate{flex-direction:column;gap:14px}
-.gate::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.13;
-  background-image:url("data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2335c2b8%22%20stroke-width%3D%220.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203v6.1a4.3%204.3%200%200%200%208.6%200V3%22%2F%3E%3Cpath%20d%3D%22M4.2%203h3.6%22%2F%3E%3Cpath%20d%3D%22M12.8%203h3.6%22%2F%3E%3Cpath%20d%3D%22M10.3%2013.5v2a4.4%204.4%200%200%200%208.8%200v-1.2%22%2F%3E%3Ccircle%20cx%3D%2219.1%22%20cy%3D%2211.1%22%20r%3D%222.4%22%2F%3E%3C%2Fsvg%3E");background-repeat:no-repeat;
-  background-position:right -30px top -18px;background-size:auto 200px;
+.gate::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.34;
+  background-image:url(crest-header.webp);background-repeat:no-repeat;
+  background-position:right -24px top -6px;background-size:auto 252px;
   -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 96px,rgba(0,0,0,.5) 172px,transparent 246px);
   mask-image:linear-gradient(to bottom,#000 0,#000 96px,rgba(0,0,0,.5) 172px,transparent 246px)}
 .gate-box{position:relative;z-index:1;width:100%;max-width:430px;max-height:92vh;overflow:auto;border-radius:20px;padding:20px;
@@ -297,10 +284,10 @@ main{padding:18px 0 104px;position:relative;z-index:1}
 .who-grid button{padding:12px 8px;border-radius:12px;border:1px solid var(--line);background:var(--panel);
   font-weight:800;font-size:13.5px;transition:.16s}
 .who-grid button:hover{border-color:var(--line2)}
-.who-grid button.on{border-color:var(--gold);background:rgba(53,194,184,.14);color:var(--gold2)}
+.who-grid button.on{border-color:var(--gold);background:rgba(217,178,95,.14);color:var(--gold2)}
 .code-in{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);background:#0c0c12;color:var(--txt);
   font-size:20px;letter-spacing:6px;text-align:center;direction:ltr;font-family:ui-monospace,Menlo,monospace;outline:none}
-.code-in:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(53,194,184,.13)}
+.code-in:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,178,95,.13)}
 .gerr{color:#ffb4ae;font-size:12px;margin-top:8px;min-height:16px}
 .badge.who{cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:38vw;overflow:hidden;text-overflow:ellipsis}
 .badge+.badge{margin-inline-start:6px}
@@ -325,7 +312,7 @@ main{padding:18px 0 104px;position:relative;z-index:1}
 /* external orders (delivery / takeaway) */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);
-  color:var(--gold2);background:rgba(53,194,184,.10);vertical-align:middle;white-space:nowrap}
+  color:var(--gold2);background:rgba(217,178,95,.10);vertical-align:middle;white-space:nowrap}
 .tag.delivery{color:#ffd8a8;border-color:rgba(232,163,61,.5);background:rgba(232,163,61,.14)}
 .tag.takeaway{color:#bfe3ff;border-color:rgba(90,169,230,.5);background:rgba(90,169,230,.12)}
 .kcard .cust{margin:-2px 0 9px;font-size:12.5px;line-height:1.65}
@@ -355,7 +342,7 @@ body.cust #cust{display:block;min-height:100vh;padding-bottom:96px}
 .cust-item b{font-size:14.5px;display:block}
 .cust-item small{color:var(--muted);font-size:11.5px;display:block;margin-top:2px}
 .cust-item .pr{color:var(--gold2);font-weight:800;font-size:14px;white-space:nowrap}
-.cust-add{width:34px;height:34px;border-radius:10px;border:1px solid var(--line2);background:rgba(53,194,184,.14);
+.cust-add{width:34px;height:34px;border-radius:10px;border:1px solid var(--line2);background:rgba(217,178,95,.14);
   color:var(--gold2);font-size:20px;font-weight:800;line-height:1;flex:0 0 auto}
 .cust-bar{position:fixed;bottom:0;inset-inline:0;z-index:30;background:#0b0b12;border-top:1px solid var(--line2);
   padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
@@ -426,14 +413,8 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 .arow .who b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow .who small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-@media (max-width:560px){
-  /* الموبايل: أزرار الصف تنزل سطر لوحدها، والاسم ياخد عرض السطر الأول كله ويتقص بـ«…» */
-  .arow{flex-wrap:wrap}
-  .arow .who{flex:1 1 calc(100% - 76px);min-width:0}
-  .arow .acts{flex:1 1 100%;justify-content:flex-start}
-}
 .chip{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);
-  color:var(--gold2);background:rgba(53,194,184,.10);white-space:nowrap}
+  color:var(--gold2);background:rgba(217,178,95,.10);white-space:nowrap}
 .chip.new{color:#bfe3ff;border-color:rgba(90,169,230,.5);background:rgba(90,169,230,.12)}
 .chip.arrived{color:#ffd8a8;border-color:rgba(232,163,61,.5);background:rgba(232,163,61,.14)}
 .chip.in{color:#e8d1ff;border-color:rgba(180,140,255,.45);background:rgba(180,140,255,.12)}
@@ -448,40 +429,31 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 @media(min-width:520px){.slots{grid-template-columns:repeat(6,1fr)}}
 .seclbl{font-size:12px;font-weight:800;color:var(--gold2);margin:14px 0 8px;letter-spacing:.2px}
-.notebox{background:rgba(53,194,184,.07);border:1px dashed var(--line2);border-radius:10px;padding:9px 11px;
+.notebox{background:rgba(217,178,95,.07);border:1px dashed var(--line2);border-radius:10px;padding:9px 11px;
   font-size:12.5px;line-height:1.7;margin-bottom:10px;white-space:pre-wrap}
 .inv-line{display:flex;gap:6px;align-items:center;margin-bottom:6px}
 .inv-line input{padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0c0c12;color:var(--txt);min-width:0;flex:1}
 .dayspick{display:flex;flex-wrap:wrap;gap:6px}
 .daybtn{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:12px;
   font-weight:700;color:var(--muted)}
-.daybtn.on{background:rgba(53,194,184,.16);border-color:var(--gold);color:var(--gold2)}
+.daybtn.on{background:rgba(217,178,95,.16);border-color:var(--gold);color:var(--gold2)}
 .cats button small{font-size:9.5px;opacity:.85;display:block;margin-top:2px;font-weight:700}
 .linkrow input[readonly]{opacity:.9}
 @media print{.no-print{display:none!important}#invList{display:none!important}}
-
-/* --- نماذج العيادة: حد واضح + placeholder على التركواز --- */
-.field input,.field select,.field textarea{border-color:rgba(53,194,184,.42);background:#0b1a1c}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(53,194,184,.20)}
-.field input::placeholder,.field textarea::placeholder{color:rgba(142,231,224,.48);opacity:1}
-.btn.ghost{border-color:rgba(53,194,184,.34)}
-.btn.ghost:hover{border-color:rgba(53,194,184,.62);background:rgba(53,194,184,.08)}
-.code-in{border-color:rgba(53,194,184,.42);background:#0b1a1c}
 </style>
 <body>
 <header class="top">
   <div class="top-hero">
-    <div class="crest" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6.1a4.3 4.3 0 0 0 8.6 0V3"/><path d="M4.2 3h3.6"/><path d="M12.8 3h3.6"/><path d="M10.3 13.5v2a4.4 4.4 0 0 0 8.8 0v-1.2"/><circle cx="19.1" cy="11.1" r="2.4"/></svg></div>
+    <div class="crest" aria-hidden="true"></div>
     <div class="wrap top-in">
       <div class="top-acts">
         <button class="badge who" id="whoChip" onclick="openWho()">دخول</button>
         <button class="badge sync off" id="syncChip" onclick="openSync()"><span class="bfull">اربط الأجهزة</span><span class="bshort">ربط</span></button>
       </div>
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6.1a4.3 4.3 0 0 0 8.6 0V3"/><path d="M4.2 3h3.6"/><path d="M12.8 3h3.6"/><path d="M10.3 13.5v2a4.4 4.4 0 0 0 8.8 0v-1.2"/><circle cx="19.1" cy="11.1" r="2.4"/></svg></span>
         <div class="brand-txt">
-          <b>نظام العيادات</b>
-          <span>إدارة العيادات والمواعيد</span>
+          <b>نظام عيادات الفرسان</b>
+          <span>مواعيد · مرضى · فاتورة · تقارير</span>
         </div>
       </div>
     </div>
@@ -598,7 +570,7 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 </main>
 
 <footer class="site">
-  نظام العيادات — نسخة السيرفر · من وكالة الفرسان للتسويق الإلكتروني والاستثمار العقاري · المواعيد والمرضى والفواتير بتتزامن لحظيًا بين الأجهزة.
+  نظام عيادات الفرسان — نسخة السيرفر · من وكالة الفرسان للتسويق الإلكتروني والاستثمار العقاري · المواعيد والمرضى والفواتير بتتزامن لحظيًا بين الأجهزة.
 </footer>
 
 <div id="cust"></div>
@@ -606,10 +578,6 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 <nav class="bottom" id="bnav"></nav>
 
 <div class="gate" id="gate">
-  <div class="gate-head">
-    <span class="gate-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6.1a4.3 4.3 0 0 0 8.6 0V3"/><path d="M4.2 3h3.6"/><path d="M12.8 3h3.6"/><path d="M10.3 13.5v2a4.4 4.4 0 0 0 8.8 0v-1.2"/><circle cx="19.1" cy="11.1" r="2.4"/></svg></span>
-    <span class="gate-title"><b>نظام العيادات</b><small>إدارة العيادات والمواعيد</small></span>
-  </div>
   <div class="gate-box" id="gateBox"></div>
 </div>
 
@@ -3003,7 +2971,7 @@ let session = null, member = null, currentUser = null;
 let authMod = null, auth = null, fbApp = null, FS = null, DB = null;
 let joinToken = null, authMode = 'login';
 let wrongProduct = false;
-const cloud = { online: false, code: null, fs: null, lastMeta: null, lastPublic: null, lastRecs: {}, seeded: false };
+const cloud = { online: false, code: null, fs: null, lastMeta: null, lastPublic: null, lastRecs: {}, seeded: false, tomb: {} };
 const CFG = window.FURSAN_CLOUD || {};
 
 function toast(msg) {
@@ -3834,7 +3802,7 @@ function renderGate() {
       <p>انت داخل على عيادة بدعوة. اعمل حسابك بنفس الإيميل اللي اتبعتت عليه الدعوة.</p>
       <div class="field"><label>الاسم</label><input id="gName" placeholder="اسمك" autocomplete="off"></div>
       <div class="field"><label>الإيميل</label><input id="gEmail" type="email" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email"></div>
-      <div class="field"><label>الباسورد (٦ حروف على الأقل)</label><input id="gPass" name="new-password" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>الباسورد (٦ حروف على الأقل)</label><input id="gPass" type="password" autocomplete="new-password"></div>
       <div class="gerr" id="gErr"></div>
       <button class="btn gold" style="width:100%" onclick="doJoinSignup()">إنشاء الحساب والانضمام</button>
       <div class="sep"></div>
@@ -3843,13 +3811,13 @@ function renderGate() {
     const waNum = (window.FURSAN_SUB && FURSAN_SUB.cfg.accounts[0] && FURSAN_SUB.cfg.accounts[0].wa) || '';
     box.innerHTML = `<h3>نسيت الباسورد</h3>
       <p>اكتب إيميل حسابك، وهنبعتلك لينك تعمل بيه باسورد جديد.</p>
-      <div class="field"><label>الإيميل</label><input id="gReset" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email" placeholder="name@mail.com"></div>
+      <div class="field"><label>الإيميل</label><input id="gReset" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email"></div>
       <div class="gerr" id="gErr"></div>
       <button class="btn gold" style="width:100%" onclick="doForgot()">ابعت اللينك</button>
       <div class="sep"></div>
       <button class="btn ghost" style="width:100%" onclick="authMode='login';renderGate()">رجوع للدخول</button>
       <div class="hint" style="margin-top:10px;text-align:center">حسابك معمول برقم موبايل بس ومفيش عليه إيميل؟ ${
-        waNum ? '<a href="https://wa.me/' + waNum + '?text=' + encodeURIComponent('محتاج أرجّع باسورد حسابي على نظام العيادات') + '" target="_blank" rel="noopener" style="color:var(--gold2);font-weight:800">كلّمنا واتساب</a> وهنظبطهولك.'
+        waNum ? '<a href="https://wa.me/' + waNum + '?text=' + encodeURIComponent('محتاج أرجّع باسورد حسابي على نظام الفرسان') + '" target="_blank" rel="noopener" style="color:var(--gold2);font-weight:800">كلّمنا واتساب</a> وهنظبطهولك.'
               : 'كلّم صاحب النظام وهو يظبطهولك.'}</div>`;
   } else if (authMode === 'signup') {
     box.innerHTML = `<h3>عيادة جديدة</h3>
@@ -3859,7 +3827,7 @@ function renderGate() {
       <div class="field"><label>الإيميل</label><input id="gEmail" type="email" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email"></div>
       <div class="hint" style="margin:-4px 0 12px">لو نسيت الباسورد، هيرجع على الإيميل ده.</div>
       <div class="field"><label>رقم الموبايل</label><input id="gPhone" inputmode="tel" dir="ltr" style="text-align:start" placeholder="01xxxxxxxxx"></div>
-      <div class="field"><label>الباسورد (٦ حروف على الأقل)</label><input id="gPass" name="new-password" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>الباسورد (٦ حروف على الأقل)</label><input id="gPass" type="password" autocomplete="new-password"></div>
       <div class="field"><label>عندك كود عيادة قديم؟ (اختياري)</label><input id="gCode" placeholder="CLN-XXXX" dir="ltr" style="text-align:start;text-transform:uppercase"></div>
       <div class="gerr" id="gErr"></div>
       <button class="btn gold" style="width:100%" onclick="doSignup()">إنشاء الحساب</button>
@@ -3868,16 +3836,14 @@ function renderGate() {
   } else {
     box.innerHTML = `<h3>تسجيل الدخول</h3>
       <p>ادخل بإيميلك وباسوردك. كل عيادة على حسابها، وكل واحد في الفريق بيدخل بحسابه ودوره.</p>
-      <form id="gateForm" method="post" action="#" autocomplete="on" novalidate onsubmit="event.preventDefault();doLogin();">
-      <div class="field"><label for="gEmail">الإيميل أو رقم الموبايل</label><input id="gEmail" name="username" inputmode="email" dir="ltr" style="text-align:start" autocomplete="username" placeholder="01xxxxxxxxx أو name@mail.com"></div>
-      <div class="field"><label for="gPass">الباسورد أو الكود السري</label><input id="gPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+      <div class="field"><label>الإيميل أو رقم الموبايل</label><input id="gEmail" inputmode="email" dir="ltr" style="text-align:start" autocomplete="username"></div>
+      <div class="field"><label>الباسورد أو الكود السري</label><input id="gPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
       <div class="gerr" id="gErr"></div>
-      <button class="btn gold" style="width:100%" type="submit">دخول</button>
+      <button class="btn gold" style="width:100%" onclick="doLogin()">دخول</button>
       <div class="sep"></div>
-      <button class="btn gold" style="width:100%" type="button" onclick="location.href='https://ah890364-cloud.github.io/fursan/'">جرّب ٤٠ موعد مجانًا</button>
-      <button class="btn ghost" style="width:100%;margin-top:8px" type="button" onclick="authMode='signup';renderGate()">عيادة جديدة — اعمل حساب</button>
-      <button class="btn ghost" style="width:100%;margin-top:8px" type="button" onclick="openForgot()">نسيت الباسورد؟</button>
-      </form>
+      <button class="btn gold" style="width:100%" onclick="location.href='https://ah890364-cloud.github.io/fursan/'">جرّب ٤٠ موعد مجانًا</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" onclick="authMode='signup';renderGate()">عيادة جديدة — اعمل حساب</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" onclick="openForgot()">نسيت الباسورد؟</button>
       <div class="hint" style="margin-top:10px;text-align:center">معاك دعوة من عيادة؟ افتح لينك الدعوة اللي وصللك.</div>`;
   }
   box.dataset.mode = joinToken ? 'join' : authMode;
@@ -4303,6 +4269,7 @@ function cloudPush() {
   db.appointments.forEach(a => recs[a.id] = Object.assign({ kind: 'appointment', rid: code, items: a.items || [] }, a));
   db.invoices.forEach(i => recs[i.id] = Object.assign({ kind: 'invoice', rid: code, items: i.items || [] }, i));
   Object.keys(recs).forEach(id => {
+    if (cloud.tomb[id]) return; /* متحذف — مايترفعش تاني */
     const k = stable(recs[id]);
     if (cloud.lastRecs[id] !== k) {
       const isNew = !(id in cloud.lastRecs);
@@ -4314,7 +4281,21 @@ function cloudPush() {
     }
   });
   Object.keys(cloud.lastRecs).forEach(id => {
-    if (!recs[id]) { delete cloud.lastRecs[id]; M.deleteDoc(M.doc(F, 'restaurants', code, 'orders', id)).catch(() => { }); }
+    if (!recs[id]) {
+      delete cloud.lastRecs[id];
+      /* الشاهد والمسح في batch واحد. الحجوزات (bkslot-...) مش محتاجة شاهد */
+      const isBooking = /^bkslot-/.test(id);
+      if (isBooking || cloud.tomb[id]) {
+        M.deleteDoc(M.doc(F, 'restaurants', code, 'orders', id)).catch(() => { });
+      } else {
+        cloud.tomb[id] = Date.now();
+        saveLocal();
+        const b = FS.writeBatch(DB);
+        b.set(M.doc(F, 'restaurants', code, 'tombstones', id), { at: cloud.tomb[id], by: (currentUser && currentUser.uid) || 'unknown' });
+        b.delete(M.doc(F, 'restaurants', code, 'orders', id));
+        b.commit().catch(e => console.warn('tomb batch', e));
+      }
+    }
   });
 }
 /* حجز اللينك بيوصل من غير فلوس ومن غير أسماء — بنجيبهم من منيو العيادة نفسها */
@@ -4331,6 +4312,8 @@ function priceQrBooking(a) {
 }
 function applyRecords(list) {
   const pts = [], aps = [], ivs = [];
+  /* اللي عليه شاهد حذف بيتشال مهما كان الجهاز شايله */
+  list = (list || []).filter(r => r && !cloud.tomb[r.id]);
   list.forEach(r => {
     if (r.kind === 'patient') pts.push(r);
     else if (r.kind === 'invoice') ivs.push(r);
@@ -4382,6 +4365,23 @@ async function connectCloud() {
       applyRecords(list);
       setSync('online');
     }, e => { console.warn('recs', e); setSync('offline'); });
+
+    /* شواهد الحذف: بتوصل من أي جهاز، وبتشيل السجل من عندنا نهائي */
+    M.onSnapshot(M.collection(F, 'restaurants', code, 'tombstones'), snap => {
+      let changed = false;
+      snap.forEach(d => {
+        if (!cloud.tomb[d.id]) { cloud.tomb[d.id] = Number((d.data() || {}).at) || Date.now(); changed = true; }
+      });
+      if (changed) {
+        const before = (db.patients || []).length + (db.appointments || []).length + (db.invoices || []).length;
+        db.patients = (db.patients || []).filter(p => !cloud.tomb[p.id]);
+        db.appointments = (db.appointments || []).filter(a => !cloud.tomb[a.id]);
+        db.invoices = (db.invoices || []).filter(i => !cloud.tomb[i.id]);
+        saveLocal();
+        const after = db.patients.length + db.appointments.length + db.invoices.length;
+        if (after !== before) refresh();
+      }
+    }, e => { console.warn('tombstones', e); });
   } catch (e) { console.warn('connect', e); setSync('offline'); }
 }
 
@@ -4404,7 +4404,7 @@ async function bookingAuth() {
   if (!bkMods.auth.currentUser) await bkMods.aMod.signInAnonymously(bkMods.auth);
   return bkMods;
 }
-let BK = { code: '', info: null, cat: 'all', svc: '', doc: '', date: '', time: '', name: '', phone: '', notes: '', err: '', done: false, busy: false, taken: {} };
+let BK = { code: '', info: null, cat: 'all', svc: '', doc: '', date: '', time: '', name: '', phone: '', notes: '', err: '', done: false, busy: false };
 
 function bkSlots() {
   const h = (BK.info && BK.info.hours) || { from: '10:00', to: '22:00', slot: 30 };
@@ -4426,20 +4426,7 @@ function bkNextDays() {
   }
   return out;
 }
-function bkBusy(date) {
-  const fromMenu = ((BK.info && BK.info.busy) || {})[date] || [];
-  const local = ((BK.taken || {})[date]) || [];
-  return fromMenu.concat(local.filter(t => !fromMenu.includes(t)));
-}
-
-/* ميعاد اتحجز (من السيرفر أو من نفس الزائر) — نقفله في الشاشة على طول */
-function bkMarkTaken(t) {
-  if (!t) return;
-  if (!BK.taken) BK.taken = {};
-  const arr = (BK.taken[BK.date] = BK.taken[BK.date] || []);
-  if (!arr.includes(t)) arr.push(t);
-}
-const BK_TAKEN_MSG = 'الميعاد ده اتحجز، اختار ميعاد تاني';
+function bkBusy(date) { return ((BK.info && BK.info.busy) || {})[date] || []; }
 
 async function bootBook(code) {
   bookingMode = true;
@@ -4487,7 +4474,7 @@ function renderBook() {
     ${info.booking === false ? `<div class="card pad"><div class="cust-empty">الحجز مقفول دلوقتي.<br>${info.phone ? 'كلم العيادة على ' + '<bdi>'+esc(info.phone)+'</bdi>' : ''}</div></div>` : `
     <div class="seclbl">اختار الخدمة</div>
     <div class="cats">${`<button class="${BK.cat === 'all' ? 'on' : ''}" onclick="BK.cat='all';renderBook()">الكل</button>` + cats.map(c => `<button class="${BK.cat === c.id ? 'on' : ''}" onclick="BK.cat=this.dataset.a;renderBook()" data-a="${esc(c.id)}">${esc(c.ic || '')} ${esc(c.name)}</button>`).join('')}</div>
-    ${svcs.map(s => `<div class="cust-item" onclick="BK.svc=this.dataset.a;renderBook()" data-a="${esc(s.id)}" style="cursor:pointer;${BK.svc === s.id ? 'border-color:var(--gold);background:rgba(53,194,184,.10)' : ''}">
+    ${svcs.map(s => `<div class="cust-item" onclick="BK.svc=this.dataset.a;renderBook()" data-a="${esc(s.id)}" style="cursor:pointer;${BK.svc === s.id ? 'border-color:var(--gold);background:rgba(217,178,95,.10)' : ''}">
       <div class="ci-t"><b>${esc(s.name)}</b><small>${esc(s.desc || '')}${s.dur ? ' · ' + s.dur + ' دقيقة' : ''}</small></div>
       <div class="pr">${money(s.price)}</div>
       <div class="cust-add">${BK.svc === s.id ? '✓' : '+'}</div></div>`).join('')}
@@ -4525,15 +4512,15 @@ async function bookSubmit() {
   const digits = String(BK.phone).replace(/\D/g, '');
   if (digits.length < 10) { BK.err = 'اكتب رقم موبايل مظبوط'; renderBook(); return; }
   if (!BK.doc) { BK.err = 'اختار الدكتور الأول'; renderBook(); return; }
-  const _loaded = bkBusy(BK.date);
-  if (_loaded.includes(BK.time)) { bkMarkTaken(BK.time); BK.time = ''; BK.err = BK_TAKEN_MSG; renderBook(); return; }
+  const _loaded = ((BK.info && BK.info.busy) || {})[BK.date] || [];
+  if (_loaded.includes(BK.time)) { BK.err = 'الميعاد ده اتحجز قبل كده — اختار ميعاد تاني'; renderBook(); return; }
   let _freshOk = false;
   try {
     const m0 = await bookingAuth();
-    const s0 = await m0.fMod.getDoc(m0.fMod.doc(m0.fs, 'publicMenu', BK.code));
+    const s0 = await m0.fs.getDoc(m0.fs.doc(m0.db, 'publicMenu', BK.code));
     const _busy = (s0.exists() ? ((s0.data() || {}).busy || {}) : {})[BK.date] || [];
     _freshOk = true;
-    if (_busy.includes(BK.time)) { BK.busy = false; bkMarkTaken(BK.time); BK.time = ''; BK.err = BK_TAKEN_MSG; renderBook(); return; }
+    if (_busy.includes(BK.time)) { BK.busy = false; BK.err = 'الميعاد ده اتحجز قبل ما تبعت — اختار ميعاد تاني'; renderBook(); return; }
   } catch (e) { console.warn('fresh busy', e); }
   if (!_freshOk) { BK.busy = false; BK.err = 'مش قادرين نتأكد من الميعاد دلوقتي — جرّب تاني بعد شوية'; renderBook(); return; }
   BK.busy = true; renderBook();
@@ -4547,7 +4534,7 @@ async function bookSubmit() {
     doctorId: docObj.id || '', serviceId: s.id || '',
     date: BK.date, timeKey: timeKey, notes: BK.notes.trim(), createdAt: Date.now()
   };
-  let ok = false, writeErr = null;
+  let ok = false;
   try {
     const m = await bookingAuth();
     /* رقم المستند ثابت لكل ميعاد (تاريخ + وقت + دكتور) عشان السيرفر يرفض أي حجز تاني على نفس الميعاد */
@@ -4555,32 +4542,9 @@ async function bookSubmit() {
     /* مفيش id جوه البيانات — رقم المستند نفسه هو اللي بيمنع الحجز المزدوج */
     await m.fMod.setDoc(m.fMod.doc(m.fs, 'restaurants', BK.code, 'orders', slotId), rec);
     ok = true;
-  } catch (e) { console.warn('book write', e); writeErr = e; }
+  } catch (e) { console.warn('book write', e); }
   BK.busy = false;
-  if (ok) { BK.done = true; bkMarkTaken(BK.time); renderBook(); }
-  else if (writeErr && writeErr.code === 'permission-denied') {
-    /* permission-denied ممكن تيجي من الميعاد المحجوز، أو من اشتراك منتهي/سقف التجربة.
-       مش بنقول «الميعاد اتحجز» غير لو الميعاد ظهر فعلاً في قائمة المشغول. */
-    let _sure = false;
-    try {
-      const m1 = await bookingAuth();
-      const s1 = await m1.fMod.getDoc(m1.fMod.doc(m1.fs, 'publicMenu', BK.code));
-      const b1 = (s1.exists() ? ((s1.data() || {}).busy || {}) : {})[BK.date] || [];
-      _sure = b1.includes(BK.time);
-    } catch (e) { console.warn('confirm busy', e); }
-    bkMarkTaken(BK.time);
-    BK.time = '';
-    BK.err = _sure ? BK_TAKEN_MSG : 'مش قادرين نسجل الحجز دلوقتي — ابعت طلبك للعيادة';
-    renderBook();
-    if (!_sure) {
-      const _msg = `طلب حجز — ${BK.info.name}\nالاسم: ${BK.name}\nالموبايل: ${BK.phone}\nالخدمة: ${s.name || ''}\nالتاريخ: ${fmtDate(BK.date)} ${fmtTime(BK.time || '')}`;
-      const _ph = BK.info.whatsapp || BK.info.phone || '';
-      openModal(`<h3>مش قادرين نسجل الحجز دلوقتي</h3>
-        <p class="syncnote">ابعت طلبك للعيادة على واتساب وهما يأكدوا معاك.</p>
-        ${_ph ? `<a class="btn wa" style="width:100%" href="${esc(waLink(_ph, _msg))}" target="_blank">ابعتها واتساب</a>` : '<div class="hint">مفيش رقم للعيادة</div>'}
-        <div class="modal-acts"><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>`);
-    }
-  }
+  if (ok) { BK.done = true; renderBook(); }
   else {
     BK.err = '';
     renderBook();
@@ -4646,101 +4610,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
 }
 </script>
-<!-- ===== زر العين لإظهار/إخفاء الباسورد — نفس البلوك في الأنظمة الأربعة ===== -->
-<style>
-.pw-eye{position:absolute;z-index:3;display:none;align-items:center;justify-content:center;width:38px;height:38px;
-  padding:0;margin:0;border:0;border-radius:10px;background:transparent;color:var(--gold2,#8ee7e0);
-  opacity:.7;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s,background .15s}
-.pw-eye:hover,.pw-eye:focus-visible{opacity:1;background:rgba(53,194,184,.14);outline:none}
-.pw-eye:focus-visible{box-shadow:0 0 0 2px rgba(53,194,184,.6)}
-.pw-eye svg{width:20px;height:20px;display:block;pointer-events:none}
-input[data-pw-eye]{padding-inline-end:44px!important}
-</style>
-<script>
-(function(){
-  if(window.__pwEye) return; window.__pwEye = 1;
-  var EYE_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.8 5.6 12 5.6 21.8 12 21.8 12 18.2 18.4 12 18.4 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/></svg>';
-  var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.8 5.6 12 5.6 21.8 12 21.8 12 18.2 18.4 12 18.4 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/><path d="M4.2 19.8 19.8 4.2"/></svg>';
-  var ALL = [];
-  function hide(input, btn){
-    if(input.type === 'text') input.type = 'password';
-    btn.innerHTML = EYE_ON;
-    btn.setAttribute('aria-pressed','false');
-    btn.setAttribute('aria-label','إظهار الباسورد');
-    btn.title = 'إظهار الباسورد';
-  }
-  function place(input, btn){
-    var p = input.parentNode; if(!p) return;
-    var ir = input.getBoundingClientRect();
-    if(!ir.height) return;                        /* لسه مش معروض — نستنى */
-    if(getComputedStyle(p).position === 'static') p.style.position = 'relative';
-    var pr = p.getBoundingClientRect();
-    btn.style.top = Math.round(ir.top - pr.top + (ir.height - 38)/2) + 'px';
-    if(getComputedStyle(input).direction === 'rtl'){
-      btn.style.left = Math.round(ir.left - pr.left + 3) + 'px'; btn.style.right = 'auto';
-    }else{
-      btn.style.right = Math.round(pr.right - ir.right + 3) + 'px'; btn.style.left = 'auto';
-    }
-    btn.style.display = 'flex';
-  }
-  function repositionAll(){ for(var i=0;i<ALL.length;i++) place(ALL[i].i, ALL[i].b); }
-  function attach(input){
-    if(!input || input.dataset.pwEye === '1') return;
-    input.dataset.pwEye = '1';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pw-eye';
-    btn.innerHTML = EYE_ON;
-    btn.setAttribute('aria-pressed','false');
-    btn.setAttribute('aria-label','إظهار الباسورد');
-    btn.title = 'إظهار الباسورد';
-    var lastTouch = 0;
-    function toggle(){
-      if(input.type === 'password'){
-        input.type = 'text';
-        btn.innerHTML = EYE_OFF;
-        btn.setAttribute('aria-pressed','true');
-        btn.setAttribute('aria-label','إخفاء الباسورد');
-        btn.title = 'إخفاء الباسورد';
-      }else{ hide(input, btn); }
-      try{ input.focus({preventScroll:true}); }catch(e){ try{ input.focus(); }catch(_){} }
-    }
-    btn.addEventListener('mousedown', function(e){ e.preventDefault(); });
-    btn.addEventListener('touchstart', function(e){ e.preventDefault(); lastTouch = Date.now(); toggle(); }, {passive:false});
-    btn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); if(Date.now() - lastTouch < 700) return; toggle(); });
-    input.addEventListener('blur', function(e){ if(e && e.relatedTarget === btn) return;
-      setTimeout(function(){ if(document.activeElement !== btn) hide(input, btn); }, 50); });
-    input.addEventListener('keydown', function(e){ if(e.key === 'Enter') hide(input, btn); });
-    input.addEventListener('focus', function(){ place(input, btn); });
-    input.parentNode.appendChild(btn);
-    ALL.push({i:input, b:btn});
-    place(input, btn);
-  }
-  function scan(root){
-    if(!root || !root.querySelectorAll) return;
-    if(root.matches && root.matches('input[type=password]')) attach(root);
-    var list = root.querySelectorAll('input[type=password]:not([data-pw-eye])');
-    for(var i=0;i<list.length;i++) attach(list[i]);
-    var t = 0, tick = function(){ t++; repositionAll(); if(t < 40) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-  }
-  function boot(){ scan(document.body); }
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  window.addEventListener('resize', repositionAll);
-  window.addEventListener('orientationchange', function(){ setTimeout(repositionAll, 250); });
-  document.addEventListener('pointerdown', function(){ setTimeout(repositionAll, 0); }, true);
-  document.addEventListener('transitionend', function(){ repositionAll(); }, true);
-  document.addEventListener('submit', function(){ for(var i=0;i<ALL.length;i++) hide(ALL[i].i, ALL[i].b); }, true);
-  try{
-    new MutationObserver(function(muts){
-      for(var i=0;i<muts.length;i++){
-        var added = muts[i].addedNodes;
-        for(var j=0;j<added.length;j++) if(added[j].nodeType === 1) scan(added[j]);
-      }
-    }).observe(document.documentElement, {childList:true, subtree:true});
-  }catch(e){}
-})();
-</script>
-
 </body>
 </html>
