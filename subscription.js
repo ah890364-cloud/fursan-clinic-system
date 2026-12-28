@@ -13,7 +13,6 @@
 
   var DAY = 86400000;
   var WARN_DAYS = 3;      /* التنبيه الأصفر قبل الانتهاء بـ ٣ أيام */
-  var LAST_HOUR = 22;     /* التنبيه الأحمر ١٠ بالليل */
 
   var DEFAULTS = {
     ownerEmail: 'ah890364@gmail.com',
@@ -22,7 +21,7 @@
       { label: 'فودافون كاش / إنستاباي', number: '01228795861', wa: '20101228795861' },
       { label: 'فودافون كاش / إنستاباي', number: '01021332453', wa: '201021332453' }
     ],
-    trialDays: 5,
+    trialDays: 30,
     plans: [
       { id: 'm1', label: 'شهر', months: 1, price: 500 },
       { id: 'm3', label: '٣ شهور', months: 3, price: 1350 },
@@ -74,10 +73,10 @@
     var end = n(sub && sub.end);
     return end ? startOfDay(end) : 0;
   }
-  /* القفل: ١٢ بالليل أول ما يبدأ اليوم اللي بعد آخر يوم */
+  /* LOCK10: القفل ١٠ الصبح من اليوم اللي بعد آخر يوم */
   function lockAt(sub) {
     var d = lastDay(sub);
-    return d ? d + DAY : 0;
+    return d ? d + DAY + 10 * 3600000 : 0;
   }
   /* بداية التنبيه الأصفر: ٣ أيام قبل آخر يوم */
   function warnFrom(sub) {
@@ -85,10 +84,10 @@
     return d ? d - WARN_DAYS * DAY : 0;
   }
   function todayFrom(sub) { return lastDay(sub); }
-  /* التنبيه الأحمر: ١٠ بالليل من آخر يوم */
+  /* LOCK10: الأحمر من أول اليوم اللي بعد آخر يوم لحد القفل */
   function lastFrom(sub) {
     var d = lastDay(sub);
-    return d ? d + LAST_HOUR * 3600000 : 0;
+    return d ? d + DAY : 0;
   }
   function planById(id) {
     for (var i = 0; i < CFG.plans.length; i++) if (CFG.plans[i].id === id) return CFG.plans[i];
@@ -113,7 +112,7 @@
   function trialSub() {
     var days = n(CFG.trialDays) || 7;
     return {
-      plan: 'trial', planLabel: 'تجربة ' + days + ' أيام', status: 'active',
+      plan: 'trial', planLabel: 'تجربة مجانية', status: 'active',
       start: Date.now(), end: Date.now() + days * DAY,
       lastPay: 0, lastPlan: '', amount: 0, payCount: 0, trial: true
     };
@@ -152,7 +151,7 @@
     state.rid = o.rid || '';
     state.uid = o.uid || '';
     return new Promise(function (resolve) {
-      var out = { ok: true, status: 'none', sub: null, name: o.fallbackName || '', bar: null, lockAt: 0 };
+      var out = { ok: true, status: 'none', sub: null, name: o.fallbackName || '', bar: null, lockAt: 0, usage: null, trial: false };
       if (!o.fs || !o.db || !o.rid) { resolve(out); return; }
       Promise.resolve()
         .then(function () { return o.fs.getDoc(o.fs.doc(o.db, 'restaurants', o.rid)); })
@@ -160,6 +159,8 @@
           if (snap && snap.exists && snap.exists()) {
             var d = snap.data() || {};
             out.sub = d.sub || null;
+            out.usage = d.usage || null;
+            out.trial = !!(d.sub && d.sub.trial);
             if (d.settings && d.settings.name) out.name = d.settings.name;
           }
         })
@@ -196,10 +197,11 @@
       if (c.used) throw { code: 'used' };
       if (c.rid && c.rid !== rid) throw { code: 'wrong-account' };
       cur = c;
-      return fs.updateDoc(fs.doc(db, 'codes', code), { used: true, usedBy: rid, usedByUid: state.uid || '', usedAt: Date.now() });
+      return null;
     }).then(function () {
-      var st = statusOf(state.sub);
-      var base = (st === 'active' || st === 'grace') ? Math.max(n(state.sub && state.sub.end), Date.now()) : Date.now();
+      /* LOCK10: الاشتراك بيتكتب الأول، والكود بيتعلّم مستخدم بعده —
+         عشان لو الكتابة فشلت (نت قطع) العميل ميتحرقش كوده */
+      var base = Math.max(n(state.sub && state.sub.end), Date.now());
       var months = n(cur.months) || 1;
       var sub = Object.assign({}, state.sub || {}, {
         plan: cur.plan || 'code',
@@ -216,7 +218,9 @@
       return fs.updateDoc(fs.doc(db, 'restaurants', rid), { sub: sub }).then(function () {
         state.sub = sub;
         state.status = statusOf(sub);
-        return sub;
+        return fs.updateDoc(fs.doc(db, 'codes', code), { used: true, usedBy: rid, usedByUid: state.uid || '', usedAt: Date.now() })
+          .catch(function (e) { console.warn('code mark', e); })
+          .then(function () { return sub; });
       });
     });
   }
@@ -225,7 +229,10 @@
   function barText(level, sub) {
     if (level === 'warn') return 'اشتراكك هيخلص يوم ' + fmtDate(sub && sub.end);
     if (level === 'today') return 'اشتراكك بيخلص النهاردة';
-    if (level === 'last') return 'باقي ساعتين ويقفل';
+    if (level === 'last') {
+      var h = Math.ceil(Math.max(0, lockAt(sub) - Date.now()) / 3600000);
+      return h <= 0 ? 'اشتراكك خلص — بيقفل حالًا' : 'باقي ' + h + ' ساعة ويقفل';
+    }
     return 'اشتراكك خلص — جدد';
   }
   function banner(level, o) {
@@ -362,10 +369,13 @@
     if (!w) return;
     if (state.mode === 'worker') { renderWorker(w); return; }
     var stopped = state.status === 'stopped';
-    var title = stopped ? 'الاشتراك موقوف' : 'اشتراكك خلص';
-    var lead = stopped
-      ? 'جدّد الباقة أو فعّل كود عشان ترجع تستخدم «' + (state.name || 'النشاط') + '».'
-      : 'آخر يوم في اشتراك «' + (state.name || 'النشاط') + '» كان ' + fmtDate(state.sub && state.sub.end) + '.';
+    var trialEnd = state.reason === 'trial-end';
+    var title = trialEnd ? 'التجربة خلصت' : (stopped ? 'الاشتراك موقوف' : 'اشتراكك خلص');
+    var lead = trialEnd
+      ? 'التجربة المجانية خلصت. عايز تكمّل «' + (state.name || 'النشاط') + '»؟ فعّل بكود أو حوّل، ونرجعك على طول.'
+      : (stopped
+        ? 'جدّد الباقة أو فعّل كود عشان ترجع تستخدم «' + (state.name || 'النشاط') + '».'
+        : 'آخر يوم في اشتراك «' + (state.name || 'النشاط') + '» كان ' + fmtDate(state.sub && state.sub.end) + '.');
     var plan = planById(state.planId);
     var plansHtml = CFG.plans.map(function (p) {
       return '<button class="fsl-plan' + (p.id === plan.id ? ' on' : '') + '" data-plan="' + esc(p.id) + '">' +
@@ -468,6 +478,7 @@
     state.code = o.code || '';
     state.closable = !!o.closable;
     state.mode = o.mode || 'owner';
+    state.reason = o.reason || '';
     state.kindLabel = o.kindLabel || 'المطعم';
     state.onRetry = o.onRetry || null;
     state.onLogout = o.onLogout || null;
