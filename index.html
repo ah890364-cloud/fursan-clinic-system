@@ -413,6 +413,12 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 .arow .who b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow .who small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+@media (max-width:560px){
+  /* الموبايل: أزرار الصف تنزل سطر لوحدها، والاسم ياخد عرض السطر الأول كله ويتقص بـ«…» */
+  .arow{flex-wrap:wrap}
+  .arow .who{flex:1 1 calc(100% - 76px);min-width:0}
+  .arow .acts{flex:1 1 100%;justify-content:flex-start}
+}
 .chip{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);
   color:var(--gold2);background:rgba(217,178,95,.10);white-space:nowrap}
 .chip.new{color:#bfe3ff;border-color:rgba(90,169,230,.5);background:rgba(90,169,230,.12)}
