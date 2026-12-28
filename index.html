@@ -3983,6 +3983,7 @@ async function doSignup() {
   const email = (($('#gEmail') || {}).value || '').trim();
   const pass = ($('#gPass') || {}).value || '';
   const oldCode = ((($('#gCode') || {}).value || '').trim().toUpperCase()) || '';
+  const myPhone = phoneDigits((($('#gPhone') || {}).value || ''));
   if (!clinic) { gateErr('اكتب اسم العيادة'); return; }
   if (!name) { gateErr('اكتب اسمك'); return; }
   if (!email) { gateErr('اكتب الإيميل'); return; }
@@ -3999,7 +4000,6 @@ async function doSignup() {
   }
   const code = oldCode || newClinicCode();
   const seed = seedData();
-  const myPhone = phoneDigits((($('#gPhone') || {}).value || ''));
   if (!oldCode) {
     if (!myPhone || myPhone.length < 10) { gateErr('اكتب رقم موبايل العيادة'); return; }
     try {
