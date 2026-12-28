@@ -3410,7 +3410,7 @@ function renderInvModal() {
     <div id="iItems">${INV.items.map((it, ix) => `<div class="inv-line">
       <input value="${esc(it.name)}" oninput="INV.items[${ix}].name=this.value" placeholder="البند">
       <input value="${it.price}" inputmode="numeric" oninput="INV.items[${ix}].price=Number(this.value)||0;invRefreshTotals()" style="width:76px">
-      <input value="${it.qty}" inputmode="numeric" oninput="INV.items[${ix}].qty=Number(this.value)||1;invRefreshTotals()" style="width:52px">
+      <input value="${esc(it.qty)}" inputmode="numeric" oninput="INV.items[${ix}].qty=Number(this.value)||1;invRefreshTotals()" style="width:52px">
       <button class="iconbtn" onclick="INV.items.splice(${ix},1);renderInvModal()">✕</button></div>`).join('')}</div>
     <div class="row2" style="margin-top:8px">
       <select id="iSvc" onchange="invAddService(this.value)" style="padding:10px;border-radius:11px;border:1px solid var(--line);background:#0c0c12;color:var(--txt)">
@@ -3488,7 +3488,7 @@ function renderInvoiceView() {
         <small>${esc(s.address || '')}${s.phone ? ' · ' + '<bdi>'+esc(s.phone)+'</bdi>' : ''}</small></div>
       <div class="cust"><b>${esc(inv.patientName)}</b>${esc(fmtDate(inv.date))} · ${esc(inv.code)}${inv.doctorName ? ' · ' + esc(inv.doctorName) : ''}</div>
       <table><thead><tr><th>البند</th><th>قيمة</th><th>عدد</th><th>إجمالي</th></tr></thead><tbody>
-      ${inv.items.map(it => `<tr><td>${esc(it.name)}</td><td>${money(it.price)}</td><td>${it.qty}</td><td>${money((Number(it.price) || 0) * (Number(it.qty) || 0))}</td></tr>`).join('')}
+      ${inv.items.map(it => `<tr><td>${esc(it.name)}</td><td>${money(it.price)}</td><td>${esc(it.qty)}</td><td>${money((Number(it.price) || 0) * (Number(it.qty) || 0))}</td></tr>`).join('')}
       </tbody></table>
       <div style="margin-top:10px">
         <div class="tr"><span>الإجمالي</span><span>${money(inv.subtotal)}</span></div>
