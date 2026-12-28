@@ -459,6 +459,14 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 .cats button small{font-size:9.5px;opacity:.85;display:block;margin-top:2px;font-weight:700}
 .linkrow input[readonly]{opacity:.9}
 @media print{.no-print{display:none!important}#invList{display:none!important}}
+
+/* --- نماذج العيادة: حد واضح + placeholder على التركواز --- */
+.field input,.field select,.field textarea{border-color:rgba(53,194,184,.42);background:#0b1a1c}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(53,194,184,.20)}
+.field input::placeholder,.field textarea::placeholder{color:rgba(142,231,224,.48);opacity:1}
+.btn.ghost{border-color:rgba(53,194,184,.34)}
+.btn.ghost:hover{border-color:rgba(53,194,184,.62);background:rgba(53,194,184,.08)}
+.code-in{border-color:rgba(53,194,184,.42);background:#0b1a1c}
 </style>
 <body>
 <header class="top">
@@ -3835,7 +3843,7 @@ function renderGate() {
     const waNum = (window.FURSAN_SUB && FURSAN_SUB.cfg.accounts[0] && FURSAN_SUB.cfg.accounts[0].wa) || '';
     box.innerHTML = `<h3>نسيت الباسورد</h3>
       <p>اكتب إيميل حسابك، وهنبعتلك لينك تعمل بيه باسورد جديد.</p>
-      <div class="field"><label>الإيميل</label><input id="gReset" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email"></div>
+      <div class="field"><label>الإيميل</label><input id="gReset" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email" placeholder="name@mail.com"></div>
       <div class="gerr" id="gErr"></div>
       <button class="btn gold" style="width:100%" onclick="doForgot()">ابعت اللينك</button>
       <div class="sep"></div>
@@ -3861,8 +3869,8 @@ function renderGate() {
     box.innerHTML = `<h3>تسجيل الدخول</h3>
       <p>ادخل بإيميلك وباسوردك. كل عيادة على حسابها، وكل واحد في الفريق بيدخل بحسابه ودوره.</p>
       <form id="gateForm" method="post" action="#" autocomplete="on" novalidate onsubmit="event.preventDefault();doLogin();">
-      <div class="field"><label for="gEmail">الإيميل أو رقم الموبايل</label><input id="gEmail" name="username" inputmode="email" dir="ltr" style="text-align:start" autocomplete="username"></div>
-      <div class="field"><label for="gPass">الباسورد أو الكود السري</label><input id="gPass" name="password" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="gEmail">الإيميل أو رقم الموبايل</label><input id="gEmail" name="username" inputmode="email" dir="ltr" style="text-align:start" autocomplete="username" placeholder="01xxxxxxxxx أو name@mail.com"></div>
+      <div class="field"><label for="gPass">الباسورد أو الكود السري</label><input id="gPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
       <div class="gerr" id="gErr"></div>
       <button class="btn gold" style="width:100%" type="submit">دخول</button>
       <div class="sep"></div>
