@@ -4451,7 +4451,7 @@ async function bookSubmit() {
   let _freshOk = false;
   try {
     const m0 = await bookingAuth();
-    const s0 = await m0.fs.getDoc(m0.fs.doc(m0.db, 'publicMenu', BK.code));
+    const s0 = await m0.fMod.getDoc(m0.fMod.doc(m0.fs, 'publicMenu', BK.code));
     const _busy = (s0.exists() ? ((s0.data() || {}).busy || {}) : {})[BK.date] || [];
     _freshOk = true;
     if (_busy.includes(BK.time)) { BK.busy = false; BK.err = 'الميعاد ده اتحجز قبل ما تبعت — اختار ميعاد تاني'; renderBook(); return; }
