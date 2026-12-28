@@ -4274,6 +4274,18 @@ function cloudPush() {
     if (!recs[id]) { delete cloud.lastRecs[id]; M.deleteDoc(M.doc(F, 'restaurants', code, 'orders', id)).catch(() => { }); }
   });
 }
+/* حجز اللينك بيوصل من غير فلوس ومن غير أسماء — بنجيبهم من منيو العيادة نفسها */
+function priceQrBooking(a) {
+  if (a.pricedAt) return;
+  const svc = (db.services || []).find(x => x.id === a.serviceId) || {};
+  const doc = (db.doctors || []).find(d => d.id === a.doctorId) || {};
+  a.serviceName = svc.name || a.serviceName || '';
+  a.price = Number(svc.price) || 0;
+  a.doctorName = doc.name || a.doctorName || '';
+  const k = String(a.timeKey || '').replace(/[^0-9]/g, '');
+  if (k.length >= 3) a.time = ('0' + k.slice(0, k.length - 2)).slice(-2) + ':' + k.slice(-2);
+  a.pricedAt = Date.now();
+}
 function applyRecords(list) {
   const pts = [], aps = [], ivs = [];
   list.forEach(r => {
@@ -4281,7 +4293,11 @@ function applyRecords(list) {
     else if (r.kind === 'invoice') ivs.push(r);
     else if (r.kind === 'appointment' || (!r.kind && r.patientName)) aps.push(r);
   });
-  aps.forEach(a => { if (!a.code) a.code = nextCode('appointment'); if (!a.items) a.items = []; });
+  aps.forEach(a => {
+    if (!a.code) a.code = nextCode('appointment');
+    if (!a.items) a.items = [];
+    if (a.source === 'qr') priceQrBooking(a);
+  });
   db.patients = pts; db.appointments = aps; db.invoices = ivs;
   const map = {};
   list.forEach(r => map[r.id] = stable(r));
@@ -4466,19 +4482,20 @@ async function bookSubmit() {
   BK.busy = true; renderBook();
   const s = ((BK.info.menu) || []).find(x => x.id === BK.svc) || {};
   const docObj = ((BK.info.tables) || []).find(d => d.id === BK.doc) || {};
+  const timeKey = String(BK.time).replace(/[^0-9]/g, '');
+  /* الحجز بيطلع من غير فلوس ومن غير أسماء: السعر والاسم بيتاخدوا من منيو العيادة وقت ما يوصل */
   const rec = {
     kind: 'appointment', source: 'qr', status: 'new', rid: BK.code, items: [],
     patientName: BK.name.trim(), phone: BK.phone.trim(),
-    doctorId: docObj.id || '', doctorName: docObj.name || '',
-    serviceId: s.id || '', serviceName: s.name || '', price: Number(s.price) || 0,
-    date: BK.date, time: BK.time, notes: BK.notes.trim(), createdAt: Date.now()
+    doctorId: docObj.id || '', serviceId: s.id || '',
+    date: BK.date, timeKey: timeKey, notes: BK.notes.trim(), createdAt: Date.now()
   };
   let ok = false;
   try {
     const m = await bookingAuth();
     /* رقم المستند ثابت لكل ميعاد (تاريخ + وقت + دكتور) عشان السيرفر يرفض أي حجز تاني على نفس الميعاد */
-    const slotId = 'bkslot-' + BK.date + '-' + String(BK.time).replace(/[^0-9]/g, '') + '-' + String(docObj.id || 'nodoc');
-    rec.id = slotId;
+    const slotId = 'bkslot-' + BK.date + '-' + timeKey + '-' + String(docObj.id || 'nodoc');
+    /* مفيش id جوه البيانات — رقم المستند نفسه هو اللي بيمنع الحجز المزدوج */
     await m.fMod.setDoc(m.fMod.doc(m.fs, 'restaurants', BK.code, 'orders', slotId), rec);
     ok = true;
   } catch (e) { console.warn('book write', e); }
