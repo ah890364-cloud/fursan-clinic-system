@@ -3003,7 +3003,7 @@ let session = null, member = null, currentUser = null;
 let authMod = null, auth = null, fbApp = null, FS = null, DB = null;
 let joinToken = null, authMode = 'login';
 let wrongProduct = false;
-const cloud = { online: false, code: null, fs: null, lastMeta: null, lastPublic: null, lastRecs: {}, seeded: false };
+const cloud = { online: false, code: null, fs: null, lastMeta: null, lastPublic: null, lastRecs: {}, seeded: false, tomb: {} };
 const CFG = window.FURSAN_CLOUD || {};
 
 function toast(msg) {
@@ -4303,6 +4303,7 @@ function cloudPush() {
   db.appointments.forEach(a => recs[a.id] = Object.assign({ kind: 'appointment', rid: code, items: a.items || [] }, a));
   db.invoices.forEach(i => recs[i.id] = Object.assign({ kind: 'invoice', rid: code, items: i.items || [] }, i));
   Object.keys(recs).forEach(id => {
+    if (cloud.tomb[id]) return; /* متحذف — مايترفعش تاني */
     const k = stable(recs[id]);
     if (cloud.lastRecs[id] !== k) {
       const isNew = !(id in cloud.lastRecs);
@@ -4314,7 +4315,21 @@ function cloudPush() {
     }
   });
   Object.keys(cloud.lastRecs).forEach(id => {
-    if (!recs[id]) { delete cloud.lastRecs[id]; M.deleteDoc(M.doc(F, 'restaurants', code, 'orders', id)).catch(() => { }); }
+    if (!recs[id]) {
+      delete cloud.lastRecs[id];
+      /* الشاهد والمسح في batch واحد. الحجوزات (bkslot-...) مش محتاجة شاهد */
+      const isBooking = /^bkslot-/.test(id);
+      if (isBooking || cloud.tomb[id]) {
+        M.deleteDoc(M.doc(F, 'restaurants', code, 'orders', id)).catch(() => { });
+      } else {
+        cloud.tomb[id] = Date.now();
+        saveLocal();
+        const b = FS.writeBatch(DB);
+        b.set(M.doc(F, 'restaurants', code, 'tombstones', id), { at: cloud.tomb[id], by: (currentUser && currentUser.uid) || 'unknown' });
+        b.delete(M.doc(F, 'restaurants', code, 'orders', id));
+        b.commit().catch(e => console.warn('tomb batch', e));
+      }
+    }
   });
 }
 /* حجز اللينك بيوصل من غير فلوس ومن غير أسماء — بنجيبهم من منيو العيادة نفسها */
@@ -4331,6 +4346,8 @@ function priceQrBooking(a) {
 }
 function applyRecords(list) {
   const pts = [], aps = [], ivs = [];
+  /* اللي عليه شاهد حذف بيتشال مهما كان الجهاز شايله */
+  list = (list || []).filter(r => r && !cloud.tomb[r.id]);
   list.forEach(r => {
     if (r.kind === 'patient') pts.push(r);
     else if (r.kind === 'invoice') ivs.push(r);
@@ -4382,6 +4399,23 @@ async function connectCloud() {
       applyRecords(list);
       setSync('online');
     }, e => { console.warn('recs', e); setSync('offline'); });
+
+    /* شواهد الحذف: بتوصل من أي جهاز، وبتشيل السجل من عندنا نهائي */
+    M.onSnapshot(M.collection(F, 'restaurants', code, 'tombstones'), snap => {
+      let changed = false;
+      snap.forEach(d => {
+        if (!cloud.tomb[d.id]) { cloud.tomb[d.id] = Number((d.data() || {}).at) || Date.now(); changed = true; }
+      });
+      if (changed) {
+        const before = (db.patients || []).length + (db.appointments || []).length + (db.invoices || []).length;
+        db.patients = (db.patients || []).filter(p => !cloud.tomb[p.id]);
+        db.appointments = (db.appointments || []).filter(a => !cloud.tomb[a.id]);
+        db.invoices = (db.invoices || []).filter(i => !cloud.tomb[i.id]);
+        saveLocal();
+        const after = db.patients.length + db.appointments.length + db.invoices.length;
+        if (after !== before) refresh();
+      }
+    }, e => { console.warn('tombstones', e); });
   } catch (e) { console.warn('connect', e); setSync('offline'); }
 }
 
