@@ -3221,7 +3221,12 @@ function renderSlots() {
   box.innerHTML = slotsFor().map(t => `<button type="button" class="slot ${t === APPT.time ? 'on' : ''} ${busy.includes(t) ? 'busy' : ''}" onclick="pickSlot('${t}')">${esc(fmtTime(t))}</button>`).join('')
     + (open ? '' : `<div class="hint" style="width:100%;margin-top:6px">اليوم ده مش من أيام العمل — تقدر تحجز برضه لو حابب.</div>`);
 }
-function pickSlot(t) { APPT.time = t; renderSlots(); }
+function pickSlot(t) {
+  const date = ($('#aDate') && $('#aDate').value) || APPT.date;
+  const busy = db.appointments.filter(a => a.date === date && a.id !== APPT.id && ['new', 'booked', 'arrived', 'in'].includes(a.status)).map(a => a.time);
+  if (busy.includes(t)) { const e = $('#aErr'); if (e) e.textContent = 'الميعاد ده محجوز بالفعل — اختار ميعاد تاني'; return; }
+  APPT.time = t; renderSlots();
+}
 const TRIAL_ORDERS = 40;
 function trialUsage() { return (cloud && cloud.usage) || null; }
 function trialBlocked() {
@@ -3249,6 +3254,10 @@ function saveAppt() {
   if (!APPT.time) { err.textContent = 'اختار الميعاد'; return; }
   const svc = serviceById($('#aSvc').value) || {};
   const doc = $('#aDoc').value;
+  if (date < todayStr()) { err.textContent = 'التاريخ ده عدّى — اختار النهاردة أو بعد كده'; return; }
+  const _clash = db.appointments.find(x => x.id !== (APPT.id || '') && x.date === date && x.time === APPT.time
+    && String(x.doctorId || '') === String(doc || '') && ['new', 'booked', 'arrived', 'in'].includes(x.status));
+  if (_clash) { err.textContent = 'الميعاد ده محجوز بالفعل (' + String(_clash.patientName || 'مريض تاني') + ') — اختار ميعاد تاني'; return; }
   const p = phone ? db.patients.find(x => String(x.phone || '').replace(/\D/g, '') === phone.replace(/\D/g, '')) : null;
   const patientId = p ? p.id : ensurePatient(name, phone);
   let a = APPT.id ? apptById(APPT.id) : null;
@@ -3854,13 +3863,15 @@ async function bootAuth() {
   } catch (e) { console.warn('auth boot', e); showGate(); }
 }
 
+let __userSeq = 0;
 async function onUser(user) {
+  const seq = ++__userSeq;
   currentUser = user || null;
   if (bookingMode) return;
   if (!user) { session = null; member = null; cloud.code = null; if (window.FURSAN_SUB) { FURSAN_SUB.hide(); FURSAN_SUB.hideBanner(); } showGate(); return; }
   let snap = null;
   try { snap = await FS.getDoc(FS.doc(DB, 'members', user.uid)); } catch (e) { console.warn('member read', e); }
-  if (!snap || !snap.exists()) { member = null; session = null; showGate(); return; }
+  if (!snap || !snap.exists()) { if (seq !== __userSeq) return; member = null; session = null; showGate(); return; }
   member = snap.data();
   let prod = '';
   try {
@@ -4034,6 +4045,7 @@ async function doSignup() {
   }
   cloud.code = code;
   await onUser(auth.currentUser);
+  if (session && document.querySelector('#gate').classList.contains('on')) { hideGate(); applySession(); buildNav(); }
   save(); refresh();  /* مفيش بيانات وهمية: العيادة بتبدأ فاضية */
 }
 async function doJoinSignup() {
@@ -4425,6 +4437,13 @@ async function bookSubmit() {
   if (!BK.name.trim()) { BK.err = 'اكتب اسمك'; renderBook(); return; }
   const digits = String(BK.phone).replace(/\D/g, '');
   if (digits.length < 10) { BK.err = 'اكتب رقم موبايل مظبوط'; renderBook(); return; }
+  if (!BK.doc) { BK.err = 'اختار الدكتور الأول'; renderBook(); return; }
+  try {
+    const m0 = await bookingAuth();
+    const s0 = await m0.fs.getDoc(m0.fs.doc(m0.db, 'publicMenu', BK.code));
+    const _busy = (s0.exists() ? ((s0.data() || {}).busy || {}) : {})[BK.date] || [];
+    if (_busy.includes(BK.time)) { BK.busy = false; BK.err = 'الميعاد ده اتحجز قبل ما تبعت — اختار ميعاد تاني'; renderBook(); return; }
+  } catch (e) { console.warn('fresh busy', e); }
   BK.busy = true; renderBook();
   const s = ((BK.info.menu) || []).find(x => x.id === BK.svc) || {};
   const docObj = ((BK.info.tables) || []).find(d => d.id === BK.doc) || {};
