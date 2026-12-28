@@ -584,6 +584,7 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
 </div>
 <div class="toast" id="toast"></div>
 <script src="cloud-config.js"></script>
+<script src="subscription.js"></script>
 <script>/* QR encoder - qrcode-generator (c) Kazuhiko Arase, MIT */
 //---------------------------------------------------------------------
 //
@@ -3814,7 +3815,7 @@ async function bootAuth() {
 async function onUser(user) {
   currentUser = user || null;
   if (bookingMode) return;
-  if (!user) { session = null; member = null; cloud.code = null; showGate(); return; }
+  if (!user) { session = null; member = null; cloud.code = null; if (window.FURSAN_SUB) FURSAN_SUB.hide(); showGate(); return; }
   let snap = null;
   try { snap = await FS.getDoc(FS.doc(DB, 'members', user.uid)); } catch (e) { console.warn('member read', e); }
   if (!snap || !snap.exists()) { member = null; session = null; showGate(); return; }
@@ -3827,6 +3828,7 @@ async function onUser(user) {
   if (prod && prod !== 'clinic') { member = null; session = null; wrongProduct = true; showGate(); return; }
   wrongProduct = false;
   session = { id: user.uid, name: member.name || user.email, role: member.role || 'cashier', email: user.email };
+  if (!(await subGate())) return;
   let lastRid = null;
   try { lastRid = localStorage.getItem(CODE_KEY); } catch (e) { }
   if (lastRid !== member.rid) { db = seedData(); saveLocal(); try { localStorage.setItem(CODE_KEY, member.rid); } catch (e) { } }
@@ -3835,6 +3837,22 @@ async function onUser(user) {
   if (!state.view || !canView(state.view)) state.view = (ROLE_VIEWS[session.role] || ['appts'])[0];
   go(state.view);
   connectCloud();
+}
+
+/* الاشتراك: لو خلص أو متوقف بنقفل النظام وبنطلع شاشة التجديد */
+async function subGate() {
+  if (!window.FURSAN_SUB) return true;
+  const r = await FURSAN_SUB.check({ fs: FS, db: DB, rid: member.rid, fallbackName: member.name });
+  if (r.ok) { FURSAN_SUB.hide(); return true; }
+  FURSAN_SUB.lock({
+    name: r.name || member.rid,
+    code: member.rid,
+    sub: r.sub,
+    status: r.status,
+    onRetry: () => onUser(auth.currentUser),
+    onLogout: () => logout()
+  });
+  return false;
 }
 
 async function doLogin() {
@@ -3872,7 +3890,7 @@ async function doSignup() {
       const settings = Object.assign({}, seed.settings, { name: clinic, phone: '', whatsapp: '', address: '' });
       await FS.setDoc(FS.doc(DB, 'restaurants', code), {
         code, ownerUid: uidv, product: 'clinic', cats: seed.cats, menu: seed.services, tables: seed.doctors,
-        settings, updatedAt: Date.now()
+        settings, sub: (window.FURSAN_SUB ? FURSAN_SUB.trialSub() : null), updatedAt: Date.now()
       });
     }
     await FS.setDoc(FS.doc(DB, 'members', uidv), { uid: uidv, rid: code, role: 'owner', name, email, at: Date.now() });
@@ -3916,6 +3934,7 @@ async function doJoinSignup() {
 }
 async function logout() {
   closeModal();
+  if (window.FURSAN_SUB) FURSAN_SUB.hide();
   try { if (auth) await authMod.signOut(auth); } catch (e) { }
   session = null; member = null; wrongProduct = false; applySession(); toast('تم تسجيل الخروج'); renderGate(); showGate();
 }
