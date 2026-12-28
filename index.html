@@ -4376,7 +4376,7 @@ async function bookingAuth() {
   if (!bkMods.auth.currentUser) await bkMods.aMod.signInAnonymously(bkMods.auth);
   return bkMods;
 }
-let BK = { code: '', info: null, cat: 'all', svc: '', doc: '', date: '', time: '', name: '', phone: '', notes: '', err: '', done: false, busy: false };
+let BK = { code: '', info: null, cat: 'all', svc: '', doc: '', date: '', time: '', name: '', phone: '', notes: '', err: '', done: false, busy: false, taken: {} };
 
 function bkSlots() {
   const h = (BK.info && BK.info.hours) || { from: '10:00', to: '22:00', slot: 30 };
@@ -4398,7 +4398,20 @@ function bkNextDays() {
   }
   return out;
 }
-function bkBusy(date) { return ((BK.info && BK.info.busy) || {})[date] || []; }
+function bkBusy(date) {
+  const fromMenu = ((BK.info && BK.info.busy) || {})[date] || [];
+  const local = ((BK.taken || {})[date]) || [];
+  return fromMenu.concat(local.filter(t => !fromMenu.includes(t)));
+}
+
+/* ميعاد اتحجز (من السيرفر أو من نفس الزائر) — نقفله في الشاشة على طول */
+function bkMarkTaken(t) {
+  if (!t) return;
+  if (!BK.taken) BK.taken = {};
+  const arr = (BK.taken[BK.date] = BK.taken[BK.date] || []);
+  if (!arr.includes(t)) arr.push(t);
+}
+const BK_TAKEN_MSG = 'الميعاد ده اتحجز، اختار ميعاد تاني';
 
 async function bootBook(code) {
   bookingMode = true;
@@ -4484,15 +4497,15 @@ async function bookSubmit() {
   const digits = String(BK.phone).replace(/\D/g, '');
   if (digits.length < 10) { BK.err = 'اكتب رقم موبايل مظبوط'; renderBook(); return; }
   if (!BK.doc) { BK.err = 'اختار الدكتور الأول'; renderBook(); return; }
-  const _loaded = ((BK.info && BK.info.busy) || {})[BK.date] || [];
-  if (_loaded.includes(BK.time)) { BK.err = 'الميعاد ده اتحجز قبل كده — اختار ميعاد تاني'; renderBook(); return; }
+  const _loaded = bkBusy(BK.date);
+  if (_loaded.includes(BK.time)) { bkMarkTaken(BK.time); BK.time = ''; BK.err = BK_TAKEN_MSG; renderBook(); return; }
   let _freshOk = false;
   try {
     const m0 = await bookingAuth();
     const s0 = await m0.fMod.getDoc(m0.fMod.doc(m0.fs, 'publicMenu', BK.code));
     const _busy = (s0.exists() ? ((s0.data() || {}).busy || {}) : {})[BK.date] || [];
     _freshOk = true;
-    if (_busy.includes(BK.time)) { BK.busy = false; BK.err = 'الميعاد ده اتحجز قبل ما تبعت — اختار ميعاد تاني'; renderBook(); return; }
+    if (_busy.includes(BK.time)) { BK.busy = false; bkMarkTaken(BK.time); BK.time = ''; BK.err = BK_TAKEN_MSG; renderBook(); return; }
   } catch (e) { console.warn('fresh busy', e); }
   if (!_freshOk) { BK.busy = false; BK.err = 'مش قادرين نتأكد من الميعاد دلوقتي — جرّب تاني بعد شوية'; renderBook(); return; }
   BK.busy = true; renderBook();
@@ -4506,7 +4519,7 @@ async function bookSubmit() {
     doctorId: docObj.id || '', serviceId: s.id || '',
     date: BK.date, timeKey: timeKey, notes: BK.notes.trim(), createdAt: Date.now()
   };
-  let ok = false;
+  let ok = false, writeErr = null;
   try {
     const m = await bookingAuth();
     /* رقم المستند ثابت لكل ميعاد (تاريخ + وقت + دكتور) عشان السيرفر يرفض أي حجز تاني على نفس الميعاد */
@@ -4514,9 +4527,32 @@ async function bookSubmit() {
     /* مفيش id جوه البيانات — رقم المستند نفسه هو اللي بيمنع الحجز المزدوج */
     await m.fMod.setDoc(m.fMod.doc(m.fs, 'restaurants', BK.code, 'orders', slotId), rec);
     ok = true;
-  } catch (e) { console.warn('book write', e); }
+  } catch (e) { console.warn('book write', e); writeErr = e; }
   BK.busy = false;
-  if (ok) { BK.done = true; renderBook(); }
+  if (ok) { BK.done = true; bkMarkTaken(BK.time); renderBook(); }
+  else if (writeErr && writeErr.code === 'permission-denied') {
+    /* permission-denied ممكن تيجي من الميعاد المحجوز، أو من اشتراك منتهي/سقف التجربة.
+       مش بنقول «الميعاد اتحجز» غير لو الميعاد ظهر فعلاً في قائمة المشغول. */
+    let _sure = false;
+    try {
+      const m1 = await bookingAuth();
+      const s1 = await m1.fMod.getDoc(m1.fMod.doc(m1.fs, 'publicMenu', BK.code));
+      const b1 = (s1.exists() ? ((s1.data() || {}).busy || {}) : {})[BK.date] || [];
+      _sure = b1.includes(BK.time);
+    } catch (e) { console.warn('confirm busy', e); }
+    bkMarkTaken(BK.time);
+    BK.time = '';
+    BK.err = _sure ? BK_TAKEN_MSG : 'مش قادرين نسجل الحجز دلوقتي — ابعت طلبك للعيادة';
+    renderBook();
+    if (!_sure) {
+      const _msg = `طلب حجز — ${BK.info.name}\nالاسم: ${BK.name}\nالموبايل: ${BK.phone}\nالخدمة: ${s.name || ''}\nالتاريخ: ${fmtDate(BK.date)} ${fmtTime(BK.time || '')}`;
+      const _ph = BK.info.whatsapp || BK.info.phone || '';
+      openModal(`<h3>مش قادرين نسجل الحجز دلوقتي</h3>
+        <p class="syncnote">ابعت طلبك للعيادة على واتساب وهما يأكدوا معاك.</p>
+        ${_ph ? `<a class="btn wa" style="width:100%" href="${esc(waLink(_ph, _msg))}" target="_blank">ابعتها واتساب</a>` : '<div class="hint">مفيش رقم للعيادة</div>'}
+        <div class="modal-acts"><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>`);
+    }
+  }
   else {
     BK.err = '';
     renderBook();
