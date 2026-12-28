@@ -3282,9 +3282,12 @@ function saveAppt() {
   save(); closeModal(); refresh(); toast('تم حفظ الموعد');
 }
 function delAppt(id) {
+  const r = session && session.role;
+  if (!(r === 'owner' || r === 'manager' || r === 'cashier' || r === 'waiter')) { toast('حذف المواعيد لصاحب العيادة أو الاستقبال أو الطبيب'); return; }
   if (!confirm('تحذف الموعد؟')) return;
   db.appointments = db.appointments.filter(a => a.id !== id);
-  db.invoices = db.invoices.filter(i => i.appointmentId !== id);
+  /* الفواتير مش بتتمسح غير من صاحب العيادة أو المدير — عشان الفلوس متضيعش */
+  if (r === 'owner' || r === 'manager') db.invoices = db.invoices.filter(i => i.appointmentId !== id);
   save(); closeModal(); refresh(); toast('تم الحذف');
 }
 function ensurePatient(name, phone) {
@@ -4079,8 +4082,11 @@ async function doJoinSignup() {
     } else { gateErr(authErrText(e)); return; }
   }
   try {
-    await FS.setDoc(FS.doc(DB, 'members', cred.user.uid), { uid: cred.user.uid, rid: inv.rid, role: inv.role, name: name || email, email, inviteId: joinToken, at: Date.now() });
-    await FS.updateDoc(FS.doc(DB, 'invites', joinToken), { used: true, usedBy: cred.user.uid, usedAt: Date.now() });
+    /* العضوية واستخدام الدعوة في batch واحدة — والدور هو دور الدعوة بالظبط */
+    const jb = FS.writeBatch(DB);
+    jb.set(FS.doc(DB, 'members', cred.user.uid), { uid: cred.user.uid, rid: inv.rid, role: inv.role, name: name || email, email, inviteId: joinToken, at: Date.now() });
+    jb.update(FS.doc(DB, 'invites', joinToken), { used: true, usedBy: cred.user.uid, usedAt: Date.now() });
+    await jb.commit();
     joinToken = null;
   } catch (e) { gateErr('الانضمام مش تم: ' + (e.code || e.message || '')); return; }
   await onUser(auth.currentUser);
