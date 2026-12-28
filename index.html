@@ -100,6 +100,7 @@ header.top{position:sticky;top:0;z-index:40;background-color:#08080d;
 .rolelinks{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .rolelinks .btn{padding:10px 6px;font-size:12px}
 .syncnote{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 10px}
+.ltr,bdi,[dir="ltr"]{unicode-bidi:isolate}
 .ic svg{width:19px;height:19px;display:block}
 .bshort{display:none}
 @media(max-width:520px){.bfull{display:none}.bshort{display:inline}}
@@ -3113,7 +3114,7 @@ function renderAppts() {
       ${pend.map(a => `<div class="arow">
         <div class="tm">${esc(fmtDate(a.date))}<small>${esc(fmtTime(a.time))}</small></div>
         <div class="who"><b>${esc(a.patientName)}</b>
-          <small>${esc(a.serviceName || '')}${a.doctorName ? ' · ' + esc(a.doctorName) : ''} · ${esc(a.phone || '')}</small></div>
+          <small>${esc(a.serviceName || '')}${a.doctorName ? ' · ' + esc(a.doctorName) : ''} · <bdi>${esc(a.phone || '')}</bdi></small></div>
         <div class="acts">
           <button class="btn gold sm" onclick="setApptStatus('${a.id}','booked')">تأكيد</button>
           <button class="btn danger sm" onclick="setApptStatus('${a.id}','cancelled')">رفض</button>
@@ -3291,9 +3292,9 @@ function renderPatients() {
     const last = visits.slice().sort((a, b) => String(b.date + b.time).localeCompare(String(a.date + a.time)))[0];
     const due = db.invoices.filter(i => i.patientId === p.id).reduce((s, i) => s + invDue(i), 0);
     return `<div class="arow" onclick="openPatientFile('${p.id}')" style="cursor:pointer">
-      <div class="tm">${esc(p.code || '')}<small>${visits.length} زيارة</small></div>
+      <div class="tm"><bdi>${esc(p.code || '')}</bdi><small>${visits.length} زيارة</small></div>
       <div class="who"><b>${esc(p.name)}</b>
-        <small>${esc(p.phone || 'من غير رقم')}${p.age ? ' · ' + esc(p.age) + ' سنة' : ''}${last ? ' · آخر زيارة ' + esc(fmtDate(last.date)) : ''}</small></div>
+        <small><bdi>${esc(p.phone || 'من غير رقم')}</bdi>${p.age ? ' · ' + esc(p.age) + ' سنة' : ''}${last ? ' · آخر زيارة ' + esc(fmtDate(last.date)) : ''}</small></div>
       <div class="acts">${due > 0 ? `<span class="chip cancelled">متبقي ${money(due)}</span>` : ''}<span class="iconbtn">›</span></div>
     </div>`;
   }).join('');
@@ -3338,7 +3339,7 @@ function openPatientFile(id) {
   const invs = db.invoices.filter(i => i.patientId === p.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const due = invs.reduce((s, i) => s + invDue(i), 0);
   openModal(`<h3>${esc(p.name)}</h3>
-    <p class="syncnote">${esc(p.code || '')} · ${esc(p.phone || 'من غير رقم')}${p.age ? ' · ' + esc(p.age) + ' سنة' : ''}${p.gender ? ' · ' + esc(p.gender) : ''}</p>
+    <p class="syncnote"><bdi>${esc(p.code || '')}</bdi> · <bdi>${esc(p.phone || 'من غير رقم')}</bdi>${p.age ? ' · ' + esc(p.age) + ' سنة' : ''}${p.gender ? ' · ' + esc(p.gender) : ''}</p>
     ${p.notes ? `<div class="notebox">${esc(p.notes)}</div>` : ''}
     ${due > 0 ? `<div class="chip cancelled" style="margin-bottom:10px;display:inline-block">متبقي عليه ${money(due)}</div>` : ''}
     <div class="seclbl">الزيارات (${visits.length})</div>
@@ -3465,7 +3466,7 @@ function renderInvoiceView() {
   const due = invDue(inv);
   wrap.innerHTML = `<div class="inv">
       <div class="ih"><b>${esc(s.name || 'العيادة')}</b>
-        <small>${esc(s.address || '')}${s.phone ? ' · ' + esc(s.phone) : ''}</small></div>
+        <small>${esc(s.address || '')}${s.phone ? ' · ' + '<bdi>'+esc(s.phone)+'</bdi>' : ''}</small></div>
       <div class="cust"><b>${esc(inv.patientName)}</b>${esc(fmtDate(inv.date))} · ${esc(inv.code)}${inv.doctorName ? ' · ' + esc(inv.doctorName) : ''}</div>
       <table><thead><tr><th>البند</th><th>قيمة</th><th>عدد</th><th>إجمالي</th></tr></thead><tbody>
       ${inv.items.map(it => `<tr><td>${esc(it.name)}</td><td>${money(it.price)}</td><td>${it.qty}</td><td>${money((Number(it.price) || 0) * (Number(it.qty) || 0))}</td></tr>`).join('')}
@@ -3477,7 +3478,7 @@ function renderInvoiceView() {
         <div class="tr"><span>المدفوع</span><span>${money(inv.paid)}</span></div>
         ${due > 0 ? `<div class="tr"><span>المتبقي</span><span>${money(due)}</span></div>` : ''}
       </div>
-      <div class="foot">${esc(s.note || 'شكرًا لزيارتكم')}<br>${esc(inv.code)}</div>
+      <div class="foot">${esc(s.note || 'شكرًا لزيارتكم')}<br><bdi>${esc(inv.code)}</bdi></div>
     </div>
     <div class="inv-actions no-print">
       <button class="btn gold" onclick="window.print()">طباعة (٨٠ مم)</button>
@@ -4074,7 +4075,7 @@ async function logout() {
 function openWho() {
   if (!session) { renderGate(); showGate(); return; }
   openModal(`<h3>${esc(session.name)}</h3>
-    <p class="syncnote">${ROLE_NAME[session.role] || session.role}${db.settings.name ? ' · ' + esc(db.settings.name) : ''}<br>${esc(session.email || '')}</p>
+    <p class="syncnote">${ROLE_NAME[session.role] || session.role}${db.settings.name ? ' · ' + esc(db.settings.name) : ''}<br><bdi>${esc(session.email || '')}</bdi></p>
     <div class="modal-acts" style="flex-direction:column">
       ${isOwner() ? `<button class="btn gold" onclick="openStaff()">الفريق والدعوات</button>
       <button class="btn ghost" onclick="closeModal();go('settings')">إعدادات العيادة</button>` : ''}
@@ -4140,7 +4141,7 @@ async function openStaff() {
   const invites = (Array.isArray(db.settings.staffInvites) ? db.settings.staffInvites : []).filter(i => !i.used);
   openModal(`<h3>الفريق</h3>
     <p class="syncnote">كل واحد بيدخل بإيميله وباسورده من الشاشة الأولى. الدور هو اللي بيحدد يشوف إيه.</p>
-    ${list.map(s => `<div class="staffrow"><div class="nm">${esc(s.name || s.email || '')}<small>${ROLE_NAME[s.role] || s.role} · ${esc(s.email || '')}</small></div>
+    ${list.map(s => `<div class="staffrow"><div class="nm"><bdi>${esc(s.name || s.email || '')}</bdi><small>${ROLE_NAME[s.role] || s.role} · <bdi>${esc(s.email || '')}</bdi></small></div>
       ${s.role === 'owner' ? '' : `<button class="btn danger sm" onclick="delStaff('${s.uid}')">حذف</button>`}</div>`).join('') || '<div class="empty">مفيش فريق لسه</div>'}
     <div class="sep"></div>
     <div class="field"><label>اسم الموظف</label><input id="sName" placeholder="مثال: منى"></div>
@@ -4182,15 +4183,15 @@ function setSync(st) {
   cloud.online = (st === 'online');
   const chip = $('#syncChip'); if (!chip) return;
   if (!cloud.code) { chip.className = 'badge sync off'; chip.innerHTML = '<span class="bfull">اربط الأجهزة</span><span class="bshort">ربط</span>'; return; }
-  if (st === 'online') { chip.className = 'badge sync on'; chip.innerHTML = `<span class="dotlive"></span><span class="bfull">متصل · ${esc(cloud.code)}</span><span class="bshort">${esc(cloud.code)}</span>`; }
+  if (st === 'online') { chip.className = 'badge sync on'; chip.innerHTML = `<span class="dotlive"></span><span class="bfull">متصل · <bdi>${esc(cloud.code)}</bdi></span><span class="bshort"><bdi>${esc(cloud.code)}</bdi></span>`; }
   else if (st === 'connecting') { chip.className = 'badge sync wait'; chip.innerHTML = '<span class="bfull">بيتصل…</span><span class="bshort">…</span>'; }
-  else { chip.className = 'badge sync off'; chip.innerHTML = `<span class="bfull">مش متصل · ${esc(cloud.code || '')}</span><span class="bshort">أوفلاين</span>`; }
+  else { chip.className = 'badge sync off'; chip.innerHTML = `<span class="bfull">مش متصل · <bdi>${esc(cloud.code || '')}</bdi></span><span class="bshort">أوفلاين</span>`; }
 }
 function openSync() {
   const link = bookLink();
   openModal(`<h3>ربط الأجهزة</h3>
     <p class="syncnote">افتح نفس اللينك على أي جهاز تاني، وادخل بنفس الإيميل — المواعيد والمرضى بيتزامنوا لحظيًا.</p>
-    <div class="sync-code">${esc(cloud.code || '—')}</div>
+    <div class="sync-code"><bdi>${esc(cloud.code || '—')}</bdi></div>
     <div class="seclbl">لينك الحجز للمريض</div>
     <div class="linkrow"><input value="${esc(link)}" readonly><button class="btn ghost" onclick="copyVal(this)">نسخ</button></div>
     <div class="hint">كود العيادة بيتكتب تلقائي في شاشة الدخول لو الجهاز فتح بنفس اللينك.</div>
@@ -4367,7 +4368,7 @@ function renderBook() {
         <div style="font-size:44px;line-height:1;margin:6px 0 12px">✅</div>
         <h2 style="font-size:20px;margin-bottom:8px">وصلنا طلب حجزك</h2>
         <p class="syncnote">${esc(BK.name)} — ${esc(fmtDate(BK.date))} الساعة ${esc(fmtTime(BK.time))}<br>${esc(bkServiceName(BK.svc))}${info.phone ? '<br>للاستفسار: ' + esc(info.phone) : ''}</p>
-        <p class="hint">العيادة هتأكد الميعاد وتتواصل معاك على ${esc(BK.phone)}.</p>
+        <p class="hint">العيادة هتأكد الميعاد وتتواصل معاك على <bdi>${esc(BK.phone)}</bdi>.</p>
         <div class="modal-acts" style="flex-direction:column;margin-top:14px">
           <button class="btn gold" onclick="BK.done=false;BK.time='';BK.notes='';renderBook()">احجز ميعاد تاني</button>
           ${info.phone ? `<a class="btn ghost" href="tel:${esc(info.phone)}">اتصل بالعيادة</a>` : ''}
@@ -4382,9 +4383,9 @@ function renderBook() {
   const isToday = BK.date === todayStr();
   box.innerHTML = `
   <div class="cust-head"><div class="in"><div><b>${esc(info.name)}</b>
-    <small>${esc(info.address || '')}${info.phone ? ' · ' + esc(info.phone) : ''}</small></div></div></div>
+    <small>${esc(info.address || '')}${info.phone ? ' · ' + '<bdi>'+esc(info.phone)+'</bdi>' : ''}</small></div></div></div>
   <div class="cust-wrap">
-    ${info.booking === false ? `<div class="card pad"><div class="cust-empty">الحجز مقفول دلوقتي.<br>${info.phone ? 'كلم العيادة على ' + esc(info.phone) : ''}</div></div>` : `
+    ${info.booking === false ? `<div class="card pad"><div class="cust-empty">الحجز مقفول دلوقتي.<br>${info.phone ? 'كلم العيادة على ' + '<bdi>'+esc(info.phone)+'</bdi>' : ''}</div></div>` : `
     <div class="seclbl">اختار الخدمة</div>
     <div class="cats">${`<button class="${BK.cat === 'all' ? 'on' : ''}" onclick="BK.cat='all';renderBook()">الكل</button>` + cats.map(c => `<button class="${BK.cat === c.id ? 'on' : ''}" onclick="BK.cat='${c.id}';renderBook()">${esc(c.ic || '')} ${esc(c.name)}</button>`).join('')}</div>
     ${svcs.map(s => `<div class="cust-item" onclick="BK.svc='${s.id}';renderBook()" style="cursor:pointer;${BK.svc === s.id ? 'border-color:var(--gold);background:rgba(217,178,95,.10)' : ''}">
