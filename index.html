@@ -3212,7 +3212,23 @@ function renderSlots() {
     + (open ? '' : `<div class="hint" style="width:100%;margin-top:6px">اليوم ده مش من أيام العمل — تقدر تحجز برضه لو حابب.</div>`);
 }
 function pickSlot(t) { APPT.time = t; renderSlots(); }
+const TRIAL_ORDERS = 40;
+function trialUsage() { return (cloud && cloud.usage) || null; }
+function trialBlocked() {
+  const u = trialUsage();
+  return !!(cloud && cloud.trial && u && u.cap && Number(u.orders) >= Number(u.cap));
+}
+function trialGuard() {
+  if (trialBlocked()) {
+    toast('تجربتك خلصت (' + trialUsage().cap + ' موعد). كلّمنا عشان تكمّل.');
+    if (window.FURSAN_SUB) subGate().catch(function () { });
+    return true;
+  }
+  return false;
+}
+
 function saveAppt() {
+  if (trialGuard()) return;
   const name = ($('#aName').value || '').trim();
   const phone = ($('#aPhone').value || '').trim();
   const date = $('#aDate').value;
@@ -3782,12 +3798,13 @@ function renderGate() {
   } else {
     box.innerHTML = `<h3>تسجيل الدخول</h3>
       <p>ادخل بإيميلك وباسوردك. كل عيادة على حسابها، وكل واحد في الفريق بيدخل بحسابه ودوره.</p>
-      <div class="field"><label>الإيميل</label><input id="gEmail" type="email" inputmode="email" dir="ltr" style="text-align:start" autocomplete="email"></div>
-      <div class="field"><label>الباسورد</label><input id="gPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <div class="field"><label>الإيميل أو رقم الموبايل</label><input id="gEmail" inputmode="email" dir="ltr" style="text-align:start" autocomplete="username"></div>
+      <div class="field"><label>الباسورد أو الكود السري</label><input id="gPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
       <div class="gerr" id="gErr"></div>
       <button class="btn gold" style="width:100%" onclick="doLogin()">دخول</button>
       <div class="sep"></div>
-      <button class="btn ghost" style="width:100%" onclick="authMode='signup';renderGate()">عيادة جديدة — اعمل حساب</button>
+      <button class="btn gold" style="width:100%" onclick="location.href='https://ah890364-cloud.github.io/fursan/'">جرّب ٤٠ موعد مجانًا</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" onclick="authMode='signup';renderGate()">عيادة جديدة — اعمل حساب</button>
       <div class="hint" style="margin-top:10px;text-align:center">معاك دعوة من عيادة؟ افتح لينك الدعوة اللي وصللك.</div>`;
   }
   box.dataset.mode = joinToken ? 'join' : authMode;
@@ -3845,6 +3862,15 @@ async function subGate(){
   if(!window.FURSAN_SUB) return true;
   const r = await FURSAN_SUB.check({fs: FS, db: DB, rid: member.rid, uid: (currentUser && currentUser.uid) || '', fallbackName: member.name});
   const isMgr = !!(session && (session.role === 'owner' || session.role === 'manager'));
+  if(r.ok && r.trial && r.usage && Number(r.usage.cap) > 0 && Number(r.usage.orders) >= Number(r.usage.cap)){
+    FURSAN_SUB.hideBanner();
+    FURSAN_SUB.lock({
+      name: r.name || member.rid, code: member.rid, sub: r.sub, status: 'locked',
+      mode: isMgr ? 'owner' : 'worker', kindLabel: 'العيادة', reason: 'trial-end',
+      onRetry: () => onUser(auth.currentUser), onLogout: () => logout()
+    });
+    return false;
+  }
   if(r.ok){
     FURSAN_SUB.hide();
     if(r.bar && isMgr) FURSAN_SUB.banner(r.bar, {sub: r.sub, name: r.name});
@@ -3871,10 +3897,28 @@ async function subGate(){
   return false;
 }
 
+function phoneDigits(v) {
+  let d = String(v || '').replace(/[^\d]/g, '');
+  if (!d) return '';
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.indexOf('20') === 0 && d.length >= 12) return d;
+  if (d.charAt(0) === '0' && d.length === 11) return '20' + d.slice(1);
+  return d;
+}
+function phoneAlias(digits) { return digits + '@phone.fursan.app'; }
+function resolveEmail(id) {
+  const v = String(id || '').trim();
+  if (v.indexOf('@') > -1) return v.toLowerCase();
+  const d = phoneDigits(v);
+  return d ? phoneAlias(d) : '';
+}
+
 async function doLogin() {
-  const email = ($('#gEmail') || {}).value || '', pass = ($('#gPass') || {}).value || '';
-  if (!email || !pass) { gateErr('اكتب الإيميل والباسورد'); return; }
-  try { gateErr(''); await authMod.signInWithEmailAndPassword(auth, email.trim(), pass); }
+  const id = ($('#gEmail') || {}).value || '', pass = ($('#gPass') || {}).value || '';
+  if (!id || !pass) { gateErr('اكتب الإيميل أو الرقم والكود'); return; }
+  const email = resolveEmail(id);
+  if (!email) { gateErr('اكتب إيميل أو رقم موبايل صح'); return; }
+  try { gateErr(''); await authMod.signInWithEmailAndPassword(auth, email, pass); }
   catch (e) { gateErr(authErrText(e)); }
 }
 async function doSignup() {
@@ -3906,7 +3950,9 @@ async function doSignup() {
       const settings = Object.assign({}, seed.settings, { name: clinic, phone: '', whatsapp: '', address: '' });
       await FS.setDoc(FS.doc(DB, 'restaurants', code), {
         code, ownerUid: uidv, product: 'clinic', cats: seed.cats, menu: seed.services, tables: seed.doctors,
-        settings, sub: (window.FURSAN_SUB ? FURSAN_SUB.trialSub() : null), updatedAt: Date.now()
+        settings, sub: (window.FURSAN_SUB ? FURSAN_SUB.trialSub() : null),
+        usage: {orders: 0, cap: 20, at: Date.now()},
+        createdAt: Date.now(), updatedAt: Date.now()
       });
     }
     await FS.setDoc(FS.doc(DB, 'members', uidv), { uid: uidv, rid: code, role: 'owner', name, email, at: Date.now() });
@@ -4074,8 +4120,12 @@ function cloudPush() {
   Object.keys(recs).forEach(id => {
     const k = stable(recs[id]);
     if (cloud.lastRecs[id] !== k) {
+      const isNew = !(id in cloud.lastRecs);
       cloud.lastRecs[id] = k;
       M.setDoc(M.doc(F, 'restaurants', code, 'orders', id), recs[id]).catch(e => console.warn('push rec', e));
+      if (isNew && recs[id].kind === 'appointment' && cloud.trial) {
+        M.updateDoc(M.doc(F, 'restaurants', code), { 'usage.orders': M.increment(1) }).catch(e => console.warn('usage', e));
+      }
     }
   });
   Object.keys(cloud.lastRecs).forEach(id => {
@@ -4116,6 +4166,8 @@ async function connectCloud() {
           db.services = d.menu;
           db.doctors = Array.isArray(d.tables) && d.tables.length ? d.tables : db.doctors;
           db.settings = Object.assign(db.settings, d.settings || {});
+          cloud.usage = d.usage || null;
+          cloud.trial = !!(d.sub && d.sub.trial);
           cloud.lastMeta = metaKey();
           saveLocal(); refresh();
         }
