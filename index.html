@@ -4492,11 +4492,27 @@ async function bookSubmit() {
   BK.busy = false;
   if (ok) { BK.done = true; bkMarkTaken(BK.time); renderBook(); }
   else if (writeErr && writeErr.code === 'permission-denied') {
-    /* رقم المستند ثابت للميعاد، والسيرفر بيسمح بالإنشاء بس — رفض الكتابة معناه الميعاد اتحجز */
+    /* permission-denied ممكن تيجي من الميعاد المحجوز، أو من اشتراك منتهي/سقف التجربة.
+       مش بنقول «الميعاد اتحجز» غير لو الميعاد ظهر فعلاً في قائمة المشغول. */
+    let _sure = false;
+    try {
+      const m1 = await bookingAuth();
+      const s1 = await m1.fMod.getDoc(m1.fMod.doc(m1.fs, 'publicMenu', BK.code));
+      const b1 = (s1.exists() ? ((s1.data() || {}).busy || {}) : {})[BK.date] || [];
+      _sure = b1.includes(BK.time);
+    } catch (e) { console.warn('confirm busy', e); }
     bkMarkTaken(BK.time);
     BK.time = '';
-    BK.err = BK_TAKEN_MSG;
+    BK.err = _sure ? BK_TAKEN_MSG : 'مش قادرين نسجل الحجز دلوقتي — ابعت طلبك للعيادة';
     renderBook();
+    if (!_sure) {
+      const _msg = `طلب حجز — ${BK.info.name}\nالاسم: ${BK.name}\nالموبايل: ${BK.phone}\nالخدمة: ${s.name || ''}\nالتاريخ: ${fmtDate(BK.date)} ${fmtTime(BK.time || '')}`;
+      const _ph = BK.info.whatsapp || BK.info.phone || '';
+      openModal(`<h3>مش قادرين نسجل الحجز دلوقتي</h3>
+        <p class="syncnote">ابعت طلبك للعيادة على واتساب وهما يأكدوا معاك.</p>
+        ${_ph ? `<a class="btn wa" style="width:100%" href="${esc(waLink(_ph, _msg))}" target="_blank">ابعتها واتساب</a>` : '<div class="hint">مفيش رقم للعيادة</div>'}
+        <div class="modal-acts"><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>`);
+    }
   }
   else {
     BK.err = '';
