@@ -2948,6 +2948,22 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const money = n => (Math.round(Number(n) || 0)).toLocaleString('en-US') + ' ج';
 const uid = p => p + Math.random().toString(36).slice(2, 8);
+
+/* توكن عشوائي آمن تشفيريًا (بدل Math.random) — نفس الأبجدية، من غير تحيّز */
+function secureToken(n){
+  const A = 'abcdefghijkmnopqrstuvwxyz23456789';
+  let s = '';
+  const c = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto : null;
+  if(!c){ for(let i=0;i<n;i++) s += A[Math.floor(Math.random()*A.length)]; return s; }
+  const buf = new Uint8Array(32);
+  while(s.length < n){
+    c.getRandomValues(buf);
+    for(let i=0;i<buf.length && s.length<n;i++){
+      if(buf[i] < 231) s += A[buf[i] % A.length];
+    }
+  }
+  return s;
+}
 const pad2 = n => String(n).padStart(2, '0');
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const ST = { new: 'طلب حجز', booked: 'محجوز', arrived: 'وصل', in: 'في الكشف', done: 'تم الكشف', cancelled: 'ملغي', noshow: 'مجاش' };
@@ -4397,7 +4413,7 @@ async function inviteStaff() {
   const email = ($('#sEmail').value || '').trim().toLowerCase();
   const role = $('#sRole').value;
   if (!email) { toast('اكتب إيميل الموظف'); return; }
-  const token = uid('inv') + Math.random().toString(36).slice(2, 10);
+  const token = 'inv' + secureToken(14);   /* مولد آمن تشفيريًا بدل Math.random */
   try {
     await FS.setDoc(FS.doc(DB, 'invites', token), { rid: member.rid, role, email, name, used: false, createdAt: Date.now() });
     db.settings.staffInvites = (db.settings.staffInvites || []).concat([{ token, email, role, name, used: false }]);
