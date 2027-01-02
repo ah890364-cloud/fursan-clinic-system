@@ -2948,6 +2948,22 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const money = n => (Math.round(Number(n) || 0)).toLocaleString('en-US') + ' ج';
 const uid = p => p + Math.random().toString(36).slice(2, 8);
+
+/* توكن عشوائي آمن تشفيريًا (بدل Math.random) — نفس الأبجدية، من غير تحيّز */
+function secureToken(n){
+  const A = 'abcdefghijkmnopqrstuvwxyz23456789';
+  let s = '';
+  const c = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto : null;
+  if(!c){ for(let i=0;i<n;i++) s += A[Math.floor(Math.random()*A.length)]; return s; }
+  const buf = new Uint8Array(32);
+  while(s.length < n){
+    c.getRandomValues(buf);
+    for(let i=0;i<buf.length && s.length<n;i++){
+      if(buf[i] < 231) s += A[buf[i] % A.length];
+    }
+  }
+  return s;
+}
 const pad2 = n => String(n).padStart(2, '0');
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const ST = { new: 'طلب حجز', booked: 'محجوز', arrived: 'وصل', in: 'في الكشف', done: 'تم الكشف', cancelled: 'ملغي', noshow: 'مجاش' };
@@ -3562,18 +3578,22 @@ function invRefreshTotals() {
     <div><span>المدفوع</span><span>${money(Number(INV.paid) || 0)}</span></div>
     <div><span>المتبقي</span><span>${money(Math.max(0, t.total - (Number(INV.paid) || 0)))}</span></div>`;
 }
+/* الخصم في العيادة: الكاشير مالوش أي صلاحية خصم — أي خصم لازم جلسة مدير/مالك */
+function isMgrClinic(){ return !!(session && (session.role === 'owner' || session.role === 'manager')); }
 async function saveInvoice() {
   const t = invTotals();
   if (!INV.patientId) { $('#iErr').textContent = 'اختار المريض'; return; }
   if (!INV.items.length) { $('#iErr').textContent = 'ضيف بند واحد على الأقل'; return; }
   const bad = badItem(INV.items);
   if (bad) { $('#iErr').textContent = 'البند «' + bad + '» لازم سعره أكبر من صفر وكميته ١ على الأقل'; return; }
+  if (t.disc > 0 && !isMgrClinic()) { $('#iErr').textContent = 'الخصم محتاج المدير أو صاحب العيادة يعمله من حسابه — الكاشير مبيعملش خصم.'; return; }
   const inv = {
     id: uid('iv'), kind: 'invoice', code: nextCode('invoice'),
     patientId: INV.patientId, patientName: INV.patientName,
     appointmentId: INV.appointmentId || '', doctorName: $('#iDoc').value.trim(),
     date: $('#iDate').value || todayStr(), items: INV.items.slice(),
     subtotal: t.sub, discount: t.disc, total: t.total,
+    discountApprovedBy: (t.disc > 0 && isMgrClinic()) ? ((session && session.id) || '') : '',
     paid: Number(INV.paid) || 0, method: $('#iMethod').value,
     status: (Number(INV.paid) || 0) >= t.total ? 'paid' : ((Number(INV.paid) || 0) > 0 ? 'partial' : 'unpaid'),
     createdAt: Date.now(), rid: clinicCode()
@@ -3652,10 +3672,12 @@ async function updateInvoice() {
   const bad = badItem(INV.items);
   if (bad) { $('#iErr').textContent = 'البند «' + bad + '» لازم سعره أكبر من صفر وكميته ١ على الأقل'; return; }
   const t = invTotals();
+  if (t.disc > 0 && !isMgrClinic()) { $('#iErr').textContent = 'الخصم محتاج المدير أو صاحب العيادة — الكاشير مبيعملش خصم.'; return; }
   const before = moneySnap(i);
   const prev = Object.assign({}, i);
   const patch = {
     items: INV.items.slice(), subtotal: t.sub, discount: t.disc, total: t.total,
+    discountApprovedBy: (t.disc > 0 && isMgrClinic()) ? ((session && session.id) || '') : (i.discountApprovedBy || ''),
     paid: Number(INV.paid) || 0, doctorName: $('#iDoc').value.trim(), date: $('#iDate').value || i.date,
     method: $('#iMethod').value, updatedAt: Date.now()
   };
@@ -4055,8 +4077,11 @@ async function initAppCheck(app){
   if(!ac.enabled || !ac.siteKey) return;
   try{
     const acMod = await import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app-check.js');
+    /* المفتاح من Fraud Defense (reCAPTCHA Enterprise) — بنرجع لـv3 لو المفتاح قديم */
+    const useV3 = ac.provider === 'v3' || !acMod.ReCaptchaEnterpriseProvider;
+    const Provider = useV3 ? acMod.ReCaptchaV3Provider : acMod.ReCaptchaEnterpriseProvider;
     acMod.initializeAppCheck(app, {
-      provider: new acMod.ReCaptchaV3Provider(ac.siteKey),
+      provider: new Provider(ac.siteKey),
       isTokenAutoRefreshEnabled: true
     });
   }catch(e){ console.warn('appcheck', e); }
@@ -4397,7 +4422,7 @@ async function inviteStaff() {
   const email = ($('#sEmail').value || '').trim().toLowerCase();
   const role = $('#sRole').value;
   if (!email) { toast('اكتب إيميل الموظف'); return; }
-  const token = uid('inv') + Math.random().toString(36).slice(2, 10);
+  const token = 'inv' + secureToken(14);   /* مولد آمن تشفيريًا بدل Math.random */
   try {
     await FS.setDoc(FS.doc(DB, 'invites', token), { rid: member.rid, role, email, name, used: false, createdAt: Date.now() });
     db.settings.staffInvites = (db.settings.staffInvites || []).concat([{ token, email, role, name, used: false }]);
