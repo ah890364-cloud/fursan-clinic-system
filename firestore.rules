@@ -149,19 +149,131 @@ service cloud.firestore {
     function frontDesk() { return myRole() in ['owner', 'manager', 'cashier']; }
     function clinical() { return myRole() in ['owner', 'manager', 'cashier', 'waiter']; }
     function anyStaffWriter() { return myRole() in ['owner', 'manager', 'cashier', 'waiter', 'kitchen']; }
+    /* ================= سجل تغييرات الفلوس (فواتير العيادة) =================
+       كل تغيير في خصم/مدفوع/إجمالي/بنود الفاتورة لازم معاه سطر سجل واحد
+       في نفس الكتابة، والسطر بيوصف الحالة القديمة والجديدة بالظبط.
+       يعني مفيش تعديل فلوس من غير أثر — حتى لو اللي بيكتب بره الشاشة،
+       ومفيش سطر مزوّر لأن القيم بتتقارن باللي على السيرفر فعلًا. */
+    function isInvoiceDoc(d) { return d.get('kind', '') == 'invoice'; }
+    /* هل اتغيّر أي حقل فلوس؟ مقارنة مباشرة بدون diff() — diff() على مستند
+       فيه سجل مدمج بيكلف تعبيرات كتير والقواعد سقفها ١٠٠٠. */
+    function moneyChanged() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.get('discount', 0) != o.get('discount', 0)
+        || d.get('paid', 0) != o.get('paid', 0)
+        || d.get('total', 0) != o.get('total', 0)
+        || d.get('subtotal', 0) != o.get('subtotal', 0)
+        || d.get('items', []).size() != o.get('items', []).size()
+        || d.get('status', '') != o.get('status', '')
+        || d.get('method', '') != o.get('method', '');
+    }
+    function logSame() {
+      let L = request.resource.data.get('moneyLog', []);
+      let oldL = resource.data.get('moneyLog', []);
+      return L is list && oldL is list && L.size() == oldL.size();
+    }
+    function moneyLogOk() {
+      let oldL = resource.data.get('moneyLog', []);
+      let L = request.resource.data.get('moneyLog', []);
+      let e = L[L.size() - 1];
+      let b = e.get('before', {});
+      let a = e.get('after', {});
+      return L is list && oldL is list
+        && L.size() == oldL.size() + 1
+        /* أول سطر في السجل مقفول: مفيش إعادة كتابة لتاريخ الفاتورة من أولها.
+           (hasAll على السجل كله كان بيكسر سقف الـ١٠٠٠ تعبير بعد ٨-٩ سطور.) */
+        && (oldL.size() == 0 || L[0] == oldL[0])
+        && e.keys().hasOnly(['at', 'by', 'byName', 'action', 'before', 'after'])
+        && e.get('by', '') == request.auth.uid
+        && e.get('byName', '') is string && e.get('byName', '').size() <= 80
+        && e.get('action', '') in ['create', 'edit', 'paid']
+        && e.get('at', 0) is int
+        && e.get('at', 0) > request.time.toMillis() - 600000
+        && e.get('at', 0) < request.time.toMillis() + 600000
+        && b is map && a is map
+        && b.get('discount', -1) == resource.data.get('discount', 0)
+        && b.get('paid', -1) == resource.data.get('paid', 0)
+        && b.get('total', -1) == resource.data.get('total', 0)
+        && b.get('subtotal', -1) == resource.data.get('subtotal', 0)
+        && b.get('items', ['x']).size() == resource.data.get('items', []).size()
+        && a.get('discount', -1) == request.resource.data.get('discount', 0)
+        && a.get('paid', -1) == request.resource.data.get('paid', 0)
+        && a.get('total', -1) == request.resource.data.get('total', 0)
+        && a.get('subtotal', -1) == request.resource.data.get('subtotal', 0)
+        && a.get('items', ['x']).size() == request.resource.data.get('items', []).size();
+    }
+    // صاحب الفاتورة: بيتكتب مرة واحدة عند الإنشاء وميتغيّرش بعد كده أبدًا.
+    function createdByOk() {
+      let c = request.resource.data.get('createdBy', {});
+      return c is map && c.get('uid', '') == request.auth.uid
+        && c.get('name', '') is string && c.get('name', '').size() <= 80
+        && c.get('at', 0) is int;
+    }
+    function createdByLocked() {
+      return request.resource.data.get('createdBy', {}) == resource.data.get('createdBy', {});
+    }
+    // بند الفاتورة: سعره لازم أكبر من صفر (مفيش بند سالب ولا صفر) وكميته ١ على الأقل.
+    function itemOk(it) {
+      return it is map
+        && it.get('name', '') is string && it.get('name', '').size() <= 120
+        && (it.get('price', -1) is int || it.get('price', -1) is float)
+        && it.get('price', -1) > 0
+        && it.get('qty', 0) is int && it.get('qty', 0) >= 1;
+    }
+    /* كل تعديل على فاتورة عيادة بيمشي من هنا بس: فحص واحد قصير ومباشر.
+       الفواتير ليها مسار لوحدها عشان التعبيرات تفضل تحت السقف. */
+    function invoiceUpdateOk() {
+      let d = request.resource.data;
+      let o = resource.data;
+      let its = d.get('items', []);
+      let oldIts = o.get('items', []);
+      let r = myRole();
+      return kindLocked() && sourceLocked() && createdByLocked()
+        /* الفواتير شغل الاستقبال والمالك/المدير بس — الطبيب والتمريض مالهمش دعوة */
+        && r in ['owner', 'manager', 'cashier']
+        && its is list && its.size() > 0 && its.size() <= 60
+        && itemOk(its[0]) && itemOk(its[its.size() - 1])
+        && invoiceMathOk()
+        /* الاستقبال والطبيب: البنود مبتنقصش والإجمالي قبل الخصم مبتنزلش */
+        && (r in ['owner', 'manager']
+            || (its.size() >= oldIts.size() && d.get('subtotal', 0) >= o.get('subtotal', 0)))
+        /* أي تغيير فلوس لازم معاه سطر سجل واحد بيوصف قبل وبعد */
+        && (moneyChanged() ? moneyLogOk() : logSame());
+    }
+    /* حساب الفاتورة على السيرفر: الإجمالي = البنود - الخصم، ومفيش خصم سالب.
+       مجموع البنود نفسه مش ممكن يتحسب في القواعد (مفيش لف على ليستة)،
+       فالشاشة بتحسبه، والقواعد بتقفل إن الإجمالي يتكتب رقم من دمّه. */
+    function invoiceMathOk() {
+      let d = request.resource.data;
+      return d.get('total', -1) is number && d.get('total', -1) >= 0
+        && d.get('discount', -1) is number && d.get('discount', -1) >= 0
+        && d.get('subtotal', -1) is number && d.get('subtotal', -1) >= 0
+        && d.get('total', -1) == d.get('subtotal', 0) - d.get('discount', 0);
+    }
+    function invoiceCreateOk() {
+      let d = request.resource.data;
+      let its = d.get('items', []);
+      return !isInvoiceDoc(d)
+        || (invoiceMathOk()
+            && createdByOk()
+            && d.get('moneyLog', []) is list && d.get('moneyLog', []).size() <= 1
+            && its is list && its.size() > 0 && its.size() <= 60
+            && itemOk(its[0]) && itemOk(its[its.size() - 1]));
+    }
     function staffCreateOk() {
       let k = recKind();
       /* الموظف مايعملش سجل بحساب الزائر — طلبات QR بتتعمل من الجلسة المجهولة بس */
       let notQr = request.resource.data.get('source', '') != 'qr';
-      return notQr && ((k == 'invoice' && frontDesk())
+      return notQr && invoiceCreateOk() && ((k == 'invoice' && frontDesk())
         || (k == 'patient' && clinical())
         || (k == 'appointment' && anyStaffWriter())
         || (k == 'order' && clinical())
         || (k == 'shift' && anyStaffWriter()));
     }
     // المطبخ/التمريض بيغيّروا حالة الطلب بس — مش فلوس ولا بيانات مريض ولا ملاحظات.
-    function kitchenFieldsOnly() {
-      return request.resource.data.diff(resource.data).affectedKeys()
+    function kitchenFieldsOnly(ch) {
+      return ch
         .hasOnly(['status', 'prepAt', 'readyAt', 'servedAt', 'servedBy', 'servedById',
                   'arrivedAt', 'inAt', 'kitchenStarted', 'updatedAt']);
     }
@@ -182,8 +294,8 @@ service cloud.firestore {
     function cancelKeys() {
       return ['canceledBy', 'canceledById', 'canceledByRole', 'cancelReason', 'canceledAt', 'voided'];
     }
-    function touched(keys) {
-      return request.resource.data.diff(resource.data).affectedKeys().hasAny(keys);
+    function touched(ch, keys) {
+      return ch.hasAny(keys);
     }
     // رقم الفاتورة يتحدد مرة واحدة بس (لما طلب الـ QR ياخد رقمه)، وبعدها مقفول.
     function codeLocked() {
@@ -191,25 +303,25 @@ service cloud.firestore {
         || request.resource.data.get('code', '') == resource.data.get('code', '');
     }
     // السجل الملغي مقفول: مفيش تعديل فلوس ولا إلغاء ولا أسباب بعد الإلغاء.
-    function canceledFrozen() {
+    function canceledFrozen(ch) {
       return resource.data.get('status', '') != 'canceled'
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']);
+        || ch.hasOnly(['updatedAt']);
     }
-    function waiterSafe() {
-      return !touched(moneyKeys()) && !touched(cancelKeys());
+    function waiterSafe(ch) {
+      return !touched(ch, moneyKeys()) && !touched(ch, cancelKeys());
     }
     // الويتر مش بيقفل فاتورة مدفوعة ولا بيلغي — القفل والإلغاء مش شغله.
-    function waiterStatusOk() {
-      return !('status' in request.resource.data.diff(resource.data).affectedKeys())
+    function waiterStatusOk(ch) {
+      return !('status' in ch)
         || !(request.resource.data.get('status', '') in ['paid', 'canceled']);
     }
     // الويتر بيضيف أصناف بس: مفيش تعديل سطر قديم ولا مسح سطر.
-    function waiterItemsOk() {
-      return !('items' in request.resource.data.diff(resource.data).affectedKeys())
+    function waiterItemsOk(ch) {
+      return !('items' in ch)
         || request.resource.data.get('items', []).hasAll(resource.data.get('items', []));
     }
     // سجلات إضافة بس: مفيش حذف ولا تعديل لسطر قديم (removed / discountLog / payments / refunds).
-    function appendOnly(k) {
+    function appendOnly(ch, k) {
       let oldV = resource.data.get(k, []);
       let newV = request.resource.data.get(k, []);
       return oldV is list && newV is list && newV.size() >= oldV.size() && newV.hasAll(oldV);
@@ -218,8 +330,8 @@ service cloud.firestore {
     // - إضافة سطر: لازم كل السطور القديمة تفضل زي ما هي (مفيش تغيير سعر أو كمية).
     // - مسح سطر كامل: لازم كل السطور الباقية تكون زي ما هي، وremoved تزيد.
     // - مسح جزئي (تقليل كمية سطر): نفس عدد السطور + removed تزيد (ده اللي بيسمح بتعديل الكمية).
-    function cashierItemsOk() {
-      let changed = 'items' in request.resource.data.diff(resource.data).affectedKeys();
+    function cashierItemsOk(ch) {
+      let changed = 'items' in ch;
       let oldI = resource.data.get('items', []);
       let newI = request.resource.data.get('items', []);
       let moreRemoved = request.resource.data.get('removed', []).size() > resource.data.get('removed', []).size();
@@ -244,18 +356,22 @@ service cloud.firestore {
         && request.resource.data.get('items', []).size() == resource.data.get('items', []).size();
     }
     function staffUpdateOk() {
+      return isInvoiceDoc(resource.data) ? invoiceUpdateOk() : orderUpdateOk();
+    }
+    function orderUpdateOk() {
       let r = myRole();
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
       return kindLocked()
         && sourceLocked()
         && (r in ['owner', 'manager']
-            || (r == 'cashier' && codeLocked() && canceledFrozen() && pricedOnce()
-                && cashierItemsOk()
-                && appendOnly('removed') && appendOnly('discountLog')
-                && appendOnly('payments') && appendOnly('refunds'))
-            || (r == 'waiter' && waiterSafe() && waiterStatusOk() && (waiterItemsOk() || firstPricing())
-                && codeLocked() && canceledFrozen() && pricedOnce()
-                && appendOnly('removed') && appendOnly('discountLog'))
-            || (r == 'kitchen' && kitchenFieldsOnly()));
+            || (r == 'cashier' && codeLocked() && canceledFrozen(ch) && pricedOnce()
+                && cashierItemsOk(ch)
+                && appendOnly(ch, 'removed') && appendOnly(ch, 'discountLog')
+                && appendOnly(ch, 'payments') && appendOnly(ch, 'refunds'))
+            || (r == 'waiter' && waiterSafe(ch) && waiterStatusOk(ch) && (waiterItemsOk(ch) || firstPricing())
+                && codeLocked() && canceledFrozen(ch) && pricedOnce()
+                && appendOnly(ch, 'removed') && appendOnly(ch, 'discountLog'))
+            || (r == 'kitchen' && kitchenFieldsOnly(ch)));
     }
     // عدّاد الاستخدام: بيزيد واحد بس مع كل سجل جديد، ومفيش لعب في السقف.
     function usageIncOnly() {
@@ -296,6 +412,20 @@ service cloud.firestore {
         && d.customer.phone is string && d.customer.phone.size() >= 8 && d.customer.phone.size() <= 20
         && d.note is string && d.note.size() <= 300;
     }
+    /* التاريخ الماضي: الحجز لازم يكون النهاردة أو بعده.
+       التاريخ نص YYYY-MM-DD، فبنفككه سنة/شهر/يوم ونقارن بالتاريخ الحالي.
+       القاهرة قبل UTC بساعتين/تلاتة، فتاريخ UTC عمره ما يسبق تاريخ القاهرة،
+       فحجز «النهاردة» بيعدي دايمًا. */
+    function notPastDate(ds) {
+      let p = ds.split('-');
+      let t = request.time;
+      return p.size() == 3
+        && int(p[0]) > 0
+        && (int(p[0]) > t.year()
+            || (int(p[0]) == t.year()
+                && (int(p[1]) > t.month()
+                    || (int(p[1]) == t.month() && int(p[2]) >= t.day()))));
+    }
     // حجز العيادة: رقم المستند نفسه بيتحقق منه، فمفيش حجزين على نفس الميعاد.
     function qrBookingOk(rid, oid) {
       let d = request.resource.data;
@@ -307,7 +437,7 @@ service cloud.firestore {
         && d.phone is string && d.phone.size() >= 8 && d.phone.size() <= 20
         && d.doctorId is string && d.doctorId.size() > 0 && d.doctorId.size() <= 40
         && d.serviceId is string && d.serviceId.size() > 0 && d.serviceId.size() <= 40
-        && d.date is string && d.date.size() == 10
+        && d.date is string && d.date.size() == 10 && notPastDate(d.date)
         && d.timeKey is string && d.timeKey.size() == 4
         && d.notes is string && d.notes.size() <= 500
         && d.createdAt is int
@@ -358,7 +488,7 @@ service cloud.firestore {
     match /publicMenu/{rid} {
       allow get: if true;
       allow list: if false;
-      allow write: if isMemberOf(rid) && tenantActive(rid);
+      allow write: if roleIn(rid, ['owner', 'manager']) && tenantActive(rid);
     }
 
     // عضوية المستخدم في مطعم واحد
@@ -446,6 +576,8 @@ service cloud.firestore {
     // القراءة بالمعرفة بس (get) — مفيش سرد. والتعديل لصاحب الرقم بس،
     // وإيميله هو اللي بيتكتب (مش أي إيميل).
     match /phoneIndex/{digits} {
+      /* قرار المستخدم ٢ يناير: الفهرس مفتوح للقراءة زي ما هو.
+         قفله بيكسر «الدخول بالرقم». الحماية بتيجي من App Check. */
       allow get: if true;
       allow list: if false;
       allow create: if isAllowed()
