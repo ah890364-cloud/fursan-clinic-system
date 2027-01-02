@@ -585,6 +585,27 @@ footer.site{text-align:center;color:var(--muted);font-size:11.5px;padding:24px 0
   </section>
 
   <!-- ================= الإعدادات ================= -->
+  <!-- ================= السجل ================= -->
+  <section class="view" id="view-log">
+    <div class="page-head">
+      <div>
+        <h2>سجل الفلوس</h2>
+        <p>كل تغيير في الخصم أو المدفوع أو الإجمالي أو بنود الفاتورة — مين عمله، امتى، والفرق.</p>
+      </div>
+    </div>
+    <div class="card pad" style="margin-bottom:14px">
+      <div class="row2">
+        <div class="field"><label>من تاريخ</label><input type="date" id="logFrom" onchange="state.logFrom=this.value;renderLog()"></div>
+        <div class="field"><label>لحد تاريخ</label><input type="date" id="logTo" onchange="state.logTo=this.value;renderLog()"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>الموظف</label><select id="logWho" onchange="state.logWho=this.value;renderLog()"></select></div>
+        <div class="field"><label>&nbsp;</label><button class="btn ghost" onclick="state.logFrom='';state.logTo='';state.logWho='';renderLog()">مسح الفلتر</button></div>
+      </div>
+    </div>
+    <div id="logWrap"></div>
+  </section>
+
   <section class="view" id="view-settings">
     <div class="page-head">
       <div>
@@ -2998,7 +3019,7 @@ function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(db)); } ca
 function save() { saveLocal(); cloudPush(); }
 saveLocal();
 
-let state = { view: 'appts', day: todayStr(), repDay: todayStr(), patQ: '', invId: null, servicesCat: 'all' };
+let state = { view: 'appts', day: todayStr(), repDay: todayStr(), patQ: '', invId: null, servicesCat: 'all', logFrom: '', logTo: '', logWho: '' };
 let session = null, member = null, currentUser = null;
 let authMod = null, auth = null, fbApp = null, FS = null, DB = null;
 let joinToken = null, authMode = 'login';
@@ -3036,12 +3057,13 @@ const VIEWS = [
   { id: 'queue', label: 'الطابور', ic: ICO.queue },
   { id: 'reports', label: 'التقارير', ic: ICO.report },
   { id: 'services', label: 'الخدمات', ic: ICO.list },
+  { id: 'log', label: 'السجل', ic: ICO.report },
   { id: 'settings', label: 'الإعدادات', ic: ICO.gear }
 ];
 const ROLE_NAME = { owner: 'صاحب العيادة', manager: 'مدير', cashier: 'استقبال', waiter: 'طبيب', kitchen: 'تمريض' };
 const ROLE_VIEWS = {
-  owner: ['appts', 'patients', 'invoice', 'queue', 'reports', 'services', 'settings'],
-  manager: ['appts', 'patients', 'invoice', 'queue', 'reports', 'services', 'settings'],
+  owner: ['appts', 'patients', 'invoice', 'queue', 'reports', 'services', 'log', 'settings'],
+  manager: ['appts', 'patients', 'invoice', 'queue', 'reports', 'services', 'log', 'settings'],
   cashier: ['appts', 'patients', 'invoice', 'queue', 'reports'],
   waiter: ['appts', 'patients', 'queue'],
   kitchen: ['queue', 'appts']
@@ -3072,6 +3094,7 @@ function refresh() {
   else if (v === 'queue') renderQueue();
   else if (v === 'reports') renderReports();
   else if (v === 'services') renderServices();
+  else if (v === 'log') renderLog();
   else if (v === 'settings') renderSettings();
   const g = $('#gate'), gb = $('#gateBox');
   if (g && gb && !session && g.classList.contains('on')) {
@@ -3403,6 +3426,71 @@ function openPatientFile(id) {
     </div>`);
 }
 
+/* ================= سجل تغييرات الفلوس ================= */
+/* صورة من حقول الفلوس في الفاتورة — دي اللي بتتسجل «قبل» و«بعد» في السجل،
+   والسيرفر بيقارنها بالحالة الحقيقية للمستند قبل ما يقبل الكتابة. */
+function moneySnap(o) {
+  return {
+    discount: Number(o.discount) || 0,
+    paid: Number(o.paid) || 0,
+    total: Number(o.total) || 0,
+    subtotal: Number(o.subtotal) || 0,
+    items: (o.items || []).map(it => ({ name: String(it.name == null ? '' : it.name), price: Number(it.price) || 0, qty: Number(it.qty) || 0 }))
+  };
+}
+function logEntry(action, before, after) {
+  return {
+    at: Date.now(),
+    by: (session && session.id) || '',
+    byName: (session && session.name) || '',
+    action: action, before: before, after: after
+  };
+}
+function logTs(e) {
+  const a = e && e.at;
+  if (!a) return 0;
+  if (typeof a === 'number') return a;
+  if (typeof a.toDate === 'function') { try { return a.toDate().getTime(); } catch (x) { return 0; } }
+  if (a.seconds) return a.seconds * 1000;
+  return 0;
+}
+/* كتابة مستند واحد بانتظار النتيجة — عشان لو السيرفر رفض، نقول للموظف بصراحة
+   بدل ما الشاشة تقول «اتحفظ» وهو محفظش. */
+async function pushRecord(rec) {
+  if (!cloud.online || !cloud.fs || !cloud.code) return true;
+  try {
+    const M = cloud.fs.mod, F = cloud.fs.db;
+    await M.setDoc(M.doc(F, 'restaurants', cloud.code, 'orders', rec.id), rec);
+    cloud.lastRecs[rec.id] = stable(rec);
+    return true;
+  } catch (e) { console.warn('push rec', e); return false; }
+}
+function badItem(items) {
+  const bad = (items || []).find(it => !(Number(it.price) > 0) || !(Number(it.qty) >= 1) || !String(it.name || '').trim());
+  return bad ? (String(bad.name || '').trim() || 'بند من غير اسم') : '';
+}
+function logDiffText(e) {
+  const b = e.before || {}, a = e.after || {};
+  const num = (o, k) => Number(o[k]) || 0;
+  const out = [];
+  if (num(b, 'discount') !== num(a, 'discount')) out.push('الخصم: من ' + money(num(b, 'discount')) + ' لـ ' + money(num(a, 'discount')));
+  if (num(b, 'paid') !== num(a, 'paid')) out.push('المدفوع: من ' + money(num(b, 'paid')) + ' لـ ' + money(num(a, 'paid')));
+  if (num(b, 'total') !== num(a, 'total')) out.push('الإجمالي: من ' + money(num(b, 'total')) + ' لـ ' + money(num(a, 'total')));
+  const bi = b.items || [], ai = a.items || [];
+  const n = Math.max(bi.length, ai.length);
+  for (let i = 0; i < n; i++) {
+    const x = bi[i], y = ai[i];
+    if (!x && y) out.push('+ بند: ' + (y.name || 'من غير اسم') + ' ' + money(Number(y.price) || 0));
+    else if (x && !y) out.push('− بند: ' + (x.name || 'من غير اسم') + ' ' + money(Number(x.price) || 0));
+    else if (x && y && (Number(x.price) !== Number(y.price) || Number(x.qty) !== Number(y.qty))) {
+      let s = '~ بند: ' + (y.name || x.name || 'من غير اسم') + ': من ' + money(Number(x.price) || 0) + ' لـ ' + money(Number(y.price) || 0);
+      if (Number(x.qty) !== Number(y.qty)) s += ' (الكمية من ' + (x.qty || 0) + ' لـ ' + (y.qty || 0) + ')';
+      out.push(s);
+    }
+  }
+  return out.length ? out : ['مفيش تغيير في القيم'];
+}
+
 /* ================= الفاتورة ================= */
 let INV = null;
 function openNewInvoice(apptId, patientId) {
@@ -3474,10 +3562,12 @@ function invRefreshTotals() {
     <div><span>المدفوع</span><span>${money(Number(INV.paid) || 0)}</span></div>
     <div><span>المتبقي</span><span>${money(Math.max(0, t.total - (Number(INV.paid) || 0)))}</span></div>`;
 }
-function saveInvoice() {
+async function saveInvoice() {
   const t = invTotals();
   if (!INV.patientId) { $('#iErr').textContent = 'اختار المريض'; return; }
   if (!INV.items.length) { $('#iErr').textContent = 'ضيف بند واحد على الأقل'; return; }
+  const bad = badItem(INV.items);
+  if (bad) { $('#iErr').textContent = 'البند «' + bad + '» لازم سعره أكبر من صفر وكميته ١ على الأقل'; return; }
   const inv = {
     id: uid('iv'), kind: 'invoice', code: nextCode('invoice'),
     patientId: INV.patientId, patientName: INV.patientName,
@@ -3488,8 +3578,17 @@ function saveInvoice() {
     status: (Number(INV.paid) || 0) >= t.total ? 'paid' : ((Number(INV.paid) || 0) > 0 ? 'partial' : 'unpaid'),
     createdAt: Date.now(), rid: clinicCode()
   };
+  /* صاحب الفاتورة: بيتكتب مرة واحدة وميتغيّرش بعد كده */
+  inv.createdBy = { uid: (session && session.id) || '', name: (session && session.name) || '', at: Date.now() };
+  inv.moneyLog = [logEntry('create', { discount: 0, paid: 0, total: 0, subtotal: 0, items: [] }, moneySnap(inv))];
   db.invoices.push(inv);
-  save(); closeModal(); state.invId = inv.id; go('invoice'); toast('تم حفظ الفاتورة');
+  const ok = await pushRecord(inv);
+  if (!ok) {
+    db.invoices = db.invoices.filter(x => x.id !== inv.id);
+    saveLocal(); $('#iErr').textContent = 'الفاتورة مش اتحفظت — جرّب تاني';
+    return;
+  }
+  saveLocal(); closeModal(); state.invId = inv.id; go('invoice'); toast('تم حفظ الفاتورة');
 }
 
 function renderInvoiceView() {
@@ -3532,10 +3631,15 @@ function renderInvoiceView() {
       <button class="btn ghost full" onclick="openEditInvoice(this.dataset.a)" data-a="${esc(inv.id)}">تعديل الفاتورة</button>
     </div>`;
 }
-function markPaid(id) {
+async function markPaid(id) {
   const i = invById(id); if (!i) return;
-  i.paid = i.total; i.status = 'paid'; i.updatedAt = Date.now();
-  save(); renderInvoiceView(); toast('تم تسجيل الدفع');
+  const before = moneySnap(i);
+  const prev = Object.assign({}, i);
+  i.paid = Number(i.total) || 0; i.status = 'paid'; i.updatedAt = Date.now();
+  i.moneyLog = (i.moneyLog || []).concat([logEntry('paid', before, moneySnap(i))]);
+  const ok = await pushRecord(i);
+  if (!ok) { Object.assign(i, prev); saveLocal(); renderInvoiceView(); toast('الدفع مش اتسجل — جرّب تاني'); return; }
+  saveLocal(); renderInvoiceView(); toast('تم تسجيل الدفع');
 }
 function openEditInvoice(id) {
   const i = invById(id); if (!i) return;
@@ -3543,16 +3647,30 @@ function openEditInvoice(id) {
   renderInvModal();
   const btn = $('#modalBox .btn.gold'); if (btn) btn.setAttribute('onclick', 'updateInvoice()');
 }
-function updateInvoice() {
+async function updateInvoice() {
   const i = invById(INV.id); if (!i) return;
+  const bad = badItem(INV.items);
+  if (bad) { $('#iErr').textContent = 'البند «' + bad + '» لازم سعره أكبر من صفر وكميته ١ على الأقل'; return; }
   const t = invTotals();
-  Object.assign(i, {
+  const before = moneySnap(i);
+  const prev = Object.assign({}, i);
+  const patch = {
     items: INV.items.slice(), subtotal: t.sub, discount: t.disc, total: t.total,
     paid: Number(INV.paid) || 0, doctorName: $('#iDoc').value.trim(), date: $('#iDate').value || i.date,
     method: $('#iMethod').value, updatedAt: Date.now()
-  });
-  i.status = i.paid >= i.total ? 'paid' : (i.paid > 0 ? 'partial' : 'unpaid');
-  save(); closeModal(); renderInvoiceView(); toast('تم تعديل الفاتورة');
+  };
+  const next = Object.assign({}, i, patch);
+  next.status = next.paid >= next.total ? 'paid' : (next.paid > 0 ? 'partial' : 'unpaid');
+  const after = moneySnap(next);
+  if (JSON.stringify(before) !== JSON.stringify(after)) next.moneyLog = (i.moneyLog || []).concat([logEntry('edit', before, after)]);
+  Object.assign(i, next);
+  const ok = await pushRecord(i);
+  if (!ok) {
+    Object.assign(i, prev); saveLocal(); renderInvoiceView();
+    toast('مش اتحفظ — حد تاني عدّل الفاتورة، حدّث الصفحة وجرّب');
+    return;
+  }
+  saveLocal(); closeModal(); renderInvoiceView(); toast('تم تعديل الفاتورة');
 }
 function sendInvWa(id) {
   const i = invById(id); if (!i) return;
@@ -3640,6 +3758,51 @@ function renderReports() {
       ${unpaid.length ? unpaid.map(i => `<div class="rrow bad" style="cursor:pointer" onclick="state.invId=this.dataset.a;go('invoice')" data-a="${esc(i.id)}"><span>${esc(i.patientName)}<small>${esc(i.code)} · ${esc(fmtDate(i.date))}</small></span><b>${money(invDue(i))}</b></div>`).join('') : '<div class="hint">كله محصّل</div>'}
     </div></div>
   </div>`;
+}
+
+/* ================= سجل الفلوس (لصاحب العيادة) ================= */
+function renderLog() {
+  const wrap = $('#logWrap'); if (!wrap) return;
+  const from = state.logFrom || '', to = state.logTo || '', who = state.logWho || '';
+  const all = [];
+  (db.invoices || []).forEach(i => (i.moneyLog || []).forEach(e => all.push({ inv: i, e: e })));
+  all.sort((x, y) => logTs(y.e) - logTs(x.e));
+  const names = [];
+  all.forEach(r => { const n = r.e.byName || ''; if (n && names.indexOf(n) < 0) names.push(n); });
+  const sel = $('#logWho');
+  if (sel) sel.innerHTML = '<option value="">كل الموظفين</option>' + names.map(n => `<option value="${esc(n)}"${n === who ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const rows = all.filter(r => {
+    const ts = logTs(r.e);
+    const ds = ts ? todayStr(new Date(ts)) : '';
+    if (from && ds < from) return false;
+    if (to && ds > to) return false;
+    if (who && (r.e.byName || '') !== who) return false;
+    return true;
+  });
+  const invIds = {};
+  let net = 0;
+  rows.forEach(r => {
+    invIds[r.inv.id] = 1;
+    if (r.e.action !== 'create') net += (Number((r.e.after || {}).total) || 0) - (Number((r.e.before || {}).total) || 0);
+  });
+  const head = `<div class="stat-row" style="margin-bottom:14px">
+    <div class="stat"><small>عدد التغييرات</small><b>${rows.length}</b></div>
+    <div class="stat"><small>فواتير اتغيّرت</small><b>${Object.keys(invIds).length}</b></div>
+    <div class="stat"><small>صافي فرق الإجمالي</small><b>${(net < 0 ? '−' : '') + money(Math.abs(net))}</b></div>
+  </div>`;
+  const list = rows.length ? rows.map(r => {
+    const e = r.e, ts = logTs(e), d = new Date(ts);
+    const when = ts ? (d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes())) : 'وقت غير معروف';
+    const act = e.action === 'create' ? 'إنشاء' : (e.action === 'paid' ? 'تحصيل' : 'تعديل');
+    const cls = e.action === 'create' ? 'new' : (e.action === 'paid' ? 'done' : 'cancelled');
+    const diff = logDiffText(e).map(x => esc(x)).join(' · ');
+    return `<div class="staffrow">
+      <div class="nm"><b>${esc(e.byName || '—')}</b> <span class="chip ${cls}">${act}</span>
+        <small>${esc(when)} · ${esc(r.inv.code || '')} · ${esc(r.inv.patientName || '')}</small>
+        <small style="color:var(--txt)">${diff}</small></div>
+      <b style="color:var(--gold2);white-space:nowrap">${money(Number((e.after || {}).total) || 0)}</b></div>`;
+  }).join('') : '<div class="card pad"><div class="empty">مفيش تغييرات في الفترة دي.</div></div>';
+  wrap.innerHTML = head + `<div class="card pad"><h3 style="font-size:15px;margin-bottom:10px">آخر التغييرات</h3>${list}</div>`;
 }
 
 /* ================= الخدمات والأسعار ================= */
@@ -4025,7 +4188,7 @@ async function doLogin() {
     }
   } catch (e) {
     if (digits && String((e && e.code) || '').indexOf('user-not-found') >= 0)
-      gateErr('مفيش حساب بالرقم ده. جرّب الإيميل أو «نسيت الباسورد».');
+      gateErr('مفيش دخول بالرقم ده — جرّب الإيميل أو «نسيت الباسورد».');
     else gateErr(authErrText(e));
   }
 }
@@ -4294,7 +4457,10 @@ function cloudPush() {
   }
   const pub = publicDoc();
   const pk = stable(Object.assign({}, pub, { updatedAt: 0 }));
-  if (pk !== cloud.lastPublic) {
+  /* المنيو والأسعار ورقم الواتساب اللي المرضى بيشوفوه: المالك والمدير بس.
+     أي موظف تاني بيحفظ عادي، بس المنيو العام مبيتبعتش منه (القواعد بترفض). */
+  const canPub = !!(session && (session.role === 'owner' || session.role === 'manager'));
+  if (canPub && pk !== cloud.lastPublic) {
     cloud.lastPublic = pk;
     M.setDoc(M.doc(F, 'publicMenu', code), pub).catch(e => console.warn('push public', e));
   }
